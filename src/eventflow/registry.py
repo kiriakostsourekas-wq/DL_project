@@ -1,0 +1,136 @@
+"""Every experiment, in one place: id -> (model name, description, config).
+
+The experiment scripts run entries from here and the final evaluation rebuilds
+selected entries from here, so a reported number and the final model always
+come from the same definition.
+
+Id prefixes
+  B  count baselines (class prior, n-grams)
+  C  classical main runs        T  classical tuning      A  classical ablations
+  D  deep main runs             G  GRU tuning            R  Transformer tuning
+  E  deep input / context ablations
+"""
+
+from __future__ import annotations
+
+from .baselines import NGramModel
+from .classical import ClassicalModel
+from .features import DEFAULT_GROUPS
+from .seqmodels import SequenceModel
+
+# ------------------------------------------------------------------ baselines
+BASELINES = {
+    f"B{order:02d}": (
+        "class prior" if order == 0 else f"{order + 1}-gram (last {order} event{'s' if order > 1 else ''})",
+        "event_type history only; additive smoothing toward the class prior",
+        {"order": order, "alpha": 1.0},
+    )
+    for order in range(6)
+}
+
+# ------------------------------------------------------------------ classical
+HGB = {"kind": "hgb", "groups": DEFAULT_GROUPS}
+
+
+def _without(group):
+    return [g for g in DEFAULT_GROUPS if g != group]
+
+
+CLASSICAL = {
+    # main runs
+    "C00": ("logistic regression", "current row only: event, raw measurements, context, noise (template-equivalent)",
+            {"kind": "logreg", "groups": ["event", "measurements", "context", "noise"],
+             "feature_kwargs": {"spikes": "keep", "impute": "median"}}),
+    "C01": ("logistic regression", "engineered features (default groups)", {"kind": "logreg", "groups": DEFAULT_GROUPS}),
+    "C02": ("gradient-boosted trees", "engineered features (default groups)", HGB),
+    # tuning (one change from C02 / C01)
+    "T01": ("gradient-boosted trees", "C02, learning_rate 0.05", {**HGB, "params": {"learning_rate": 0.05}}),
+    "T02": ("gradient-boosted trees", "C02, max_leaf_nodes 15", {**HGB, "params": {"max_leaf_nodes": 15}}),
+    "T03": ("gradient-boosted trees", "C02, max_leaf_nodes 63", {**HGB, "params": {"max_leaf_nodes": 63}}),
+    "T04": ("gradient-boosted trees", "C02, min_samples_leaf 400", {**HGB, "params": {"min_samples_leaf": 400}}),
+    "T05": ("gradient-boosted trees", "C02, all training rows (no subsample)", {**HGB, "row_subsample": 1.0}),
+    "T06": ("gradient-boosted trees", "C02, drop warm-up rows (event_index < 60) from training", {**HGB, "min_index": 60}),
+    "T07": ("logistic regression", "C01, C 0.1", {"kind": "logreg", "groups": DEFAULT_GROUPS, "params": {"C": 0.1}}),
+    "T08": ("logistic regression", "C01, C 10", {"kind": "logreg", "groups": DEFAULT_GROUPS, "params": {"C": 10.0}}),
+    # ablations (one change from C02)
+    **{f"A{i:02d}": ("gradient-boosted trees", f"C02 without '{g}'", {**HGB, "groups": _without(g)})
+       for i, g in enumerate(DEFAULT_GROUPS, start=1)},
+    "A10": ("gradient-boosted trees", "C02 plus 'context'", {**HGB, "groups": DEFAULT_GROUPS + ["context"]}),
+    "A11": ("gradient-boosted trees", "C02 plus 'noise'", {**HGB, "groups": DEFAULT_GROUPS + ["noise"]}),
+    "A12": ("gradient-boosted trees", "C02, spikes kept (no spike removal)", {**HGB, "feature_kwargs": {"spikes": "keep"}}),
+    "A13": ("gradient-boosted trees", "C02, median imputation instead of carry-forward",
+            {**HGB, "feature_kwargs": {"impute": "median"}}),
+}
+
+# ----------------------------------------------------------------------- deep
+GRU = {"arch": "gru"}
+TRF = {"arch": "transformer"}
+NO_MEAS = {"use_measurements": False}
+EVENTS_ONLY = {"use_measurements": False, "use_gaps": False, "use_position": False}
+
+DEEP = {
+    # main runs: every event token carries type, severity, sensors, gap, position
+    "D01": ("GRU", "2-layer GRU, d=128", GRU),
+    "D02": ("causal Transformer", "4-layer causal Transformer, d=128, 4 heads", TRF),
+    # GRU tuning (one change from D01)
+    "G01": ("GRU", "D01, d=64", {**GRU, "net_kwargs": {"d_model": 64}}),
+    "G02": ("GRU", "D01, d=256", {**GRU, "net_kwargs": {"d_model": 256}}),
+    "G03": ("GRU", "D01, 1 layer", {**GRU, "net_kwargs": {"n_layers": 1}}),
+    "G04": ("GRU", "D01, 3 layers", {**GRU, "net_kwargs": {"n_layers": 3}}),
+    "G05": ("GRU", "D01, dropout 0.4", {**GRU, "net_kwargs": {"dropout": 0.4}}),
+    "G06": ("GRU", "D01, lr 3e-4", {**GRU, "lr": 3e-4}),
+    "G07": ("GRU", "D01, lr 3e-3", {**GRU, "lr": 3e-3}),
+    "G08": ("GRU", "D01, 50 epochs", {**GRU, "max_epochs": 50}),
+    # Transformer tuning (one change from D02)
+    "R01": ("causal Transformer", "D02, 2 layers", {**TRF, "net_kwargs": {"n_layers": 2}}),
+    "R02": ("causal Transformer", "D02, 6 layers", {**TRF, "net_kwargs": {"n_layers": 6}}),
+    "R03": ("causal Transformer", "D02, d=64", {**TRF, "net_kwargs": {"d_model": 64, "d_ff": 128}}),
+    "R04": ("causal Transformer", "D02, d=256", {**TRF, "net_kwargs": {"d_model": 256, "d_ff": 512, "n_heads": 8}}),
+    "R05": ("causal Transformer", "D02, dropout 0.2", {**TRF, "net_kwargs": {"dropout": 0.2}}),
+    "R06": ("causal Transformer", "D02, lr 3e-4", {**TRF, "lr": 3e-4}),
+    "R07": ("causal Transformer", "D02, lr 3e-3", {**TRF, "lr": 3e-3}),
+    "R08": ("causal Transformer", "D02, 50 epochs", {**TRF, "max_epochs": 50}),
+    # input / context ablations (one change from D01 or D02)
+    "E01": ("GRU", "D01 without sensor measurements", {**GRU, "encoder_kwargs": NO_MEAS}),
+    "E02": ("GRU", "D01 without time gaps", {**GRU, "encoder_kwargs": {"use_gaps": False}}),
+    "E03": ("GRU", "D01 without position", {**GRU, "encoder_kwargs": {"use_position": False}}),
+    "E04": ("GRU", "D01 events + severity only", {**GRU, "encoder_kwargs": EVENTS_ONLY}),
+    "E05": ("GRU", "D01, warm-up targets (event_index < 60) excluded from the loss", {**GRU, "min_index": 60}),
+    "E11": ("causal Transformer", "D02 without sensor measurements", {**TRF, "encoder_kwargs": NO_MEAS}),
+    "E12": ("causal Transformer", "D02 without time gaps", {**TRF, "encoder_kwargs": {"use_gaps": False}}),
+    "E14": ("causal Transformer", "D02 events + severity only", {**TRF, "encoder_kwargs": EVENTS_ONLY}),
+    "E15": ("causal Transformer", "D02, context limited to last 5 events", {**TRF, "net_kwargs": {"context": 5}}),
+    "E16": ("causal Transformer", "D02, context limited to last 20 events", {**TRF, "net_kwargs": {"context": 20}}),
+    "E17": ("causal Transformer", "D02, context limited to last 50 events", {**TRF, "net_kwargs": {"context": 50}}),
+    # second tuning round: the single changes that helped, combined
+    "G09": ("GRU", "D01, d=256 + lr 3e-3 + 50 epochs (G02+G07+G08 combined)",
+            {**GRU, "net_kwargs": {"d_model": 256}, "lr": 3e-3, "max_epochs": 50}),
+    "R09": ("causal Transformer", "D02, lr 3e-3 + context last 20 events (R07+E16 combined)",
+            {**TRF, "lr": 3e-3, "net_kwargs": {"context": 20}}),
+}
+
+ALL = {**BASELINES, **CLASSICAL, **DEEP}
+
+
+def family(exp_id: str) -> str:
+    if exp_id in BASELINES:
+        return "count baseline"
+    if exp_id in CLASSICAL:
+        return "classical"
+    if exp_id in DEEP:
+        return "deep"
+    raise KeyError(exp_id)
+
+
+def build_model(exp_id: str, seed: int | None = None):
+    """A fresh, unfitted model for a registered experiment (optionally with another seed)."""
+    _, _, cfg = ALL[exp_id]
+    cfg = dict(cfg)
+    fam = family(exp_id)
+    if seed is not None and fam != "count baseline":
+        cfg["seed"] = seed
+    if fam == "count baseline":
+        return NGramModel(**cfg)
+    if fam == "classical":
+        return ClassicalModel(**cfg)
+    return SequenceModel(**cfg)

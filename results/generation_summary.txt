@@ -1,0 +1,2 @@
+prefixes 500, samples per prefix 20, horizon 30
+generator held-out next-event log loss 1.4531, gap-bin log loss 2.9501

@@ -1,0 +1,178 @@
+# EventFlow: Temporal Event Prediction
+
+AI2210 Deep Learning & Neural Networks, group project.
+**Team:** _to fill in_
+
+Given the observed history of a simulated industrial system (timestamped events with subsystem, severity, context and 16 sensor/telemetry channels), predict a probability distribution over the 14 possible next events. The metric is multiclass log loss. The project also includes a generative study: autoregressive rollouts from held-out prefixes, evaluated against real continuations.
+
+## Repository layout
+
+```
+data/                         EventFlow CSVs (not in git, see "Data")
+notebooks/
+  00_template_baseline.ipynb  course-provided logistic-regression baseline
+  01_eda.ipynb                exploratory analysis -> results/figures/eda_*.png
+  02_error_analysis.ipynb     where the final GRU loses (out-of-fold predictions) -> results/figures/err_*.png
+scripts/
+  run_ngram_baselines.py      count baselines (class prior, n-grams) -> experiment log
+  check_split_validity.py     rolling vs whole-sequence split comparison, drift tests
+  run_classical.py            logistic regression + boosted trees: main runs, tuning, ablations
+  run_deep.py                 GRU + causal Transformer: main runs, tuning, input/context ablations
+  run_generation.py           generation study: rollouts from held-out prefixes + diagnostics
+  final_evaluation.py         final models: out-of-fold predictions, refit, test predictions, ensemble, test score
+  summarize_results.py        results table + ablation figure from the experiment log
+src/eventflow/
+  registry.py                 every experiment by id (B/C/T/A/D/G/R/E): one definition per reported number
+  runner.py                   runs a registered experiment and logs it (used by all run_*.py scripts)
+  data.py                     loading, column groups, next-event targets
+  validation.py               whole-sequence folds, test-like scoring mask
+  leakage.py                  lookahead guard (truncation test)
+  experiments.py              cross-validation runner (runs the guard) + experiment log writer
+  features.py                 causal feature engineering, in ablatable groups
+  classical.py                logistic regression / gradient-boosted trees on those features
+  seqmodels/                  deep models: event-token encoding, GRU / causal Transformer, trainer
+  generation.py               event + time-gap generator (GRU) and Markov reference generators
+  sequence_metrics.py         generated-vs-real diagnostics (marginal, ordering, diversity, timing)
+  ensemble.py                 weighted probability average, weights fitted on out-of-fold predictions
+  error_analysis.py           per-class loss, confusion, calibration, loss by situation, hardest cases
+  baselines.py                class prior / n-gram models
+  analysis.py                 mutual-information tools used in EDA
+  plotting.py                 shared figure style
+tests/                        unit tests: leak guard, validation split
+results/
+  experiment_log.csv          one row per experiment: every reported validation number
+  split_check_*.csv           evidence for the validation design
+  final_selection.json        the chosen final models, fixed before the test set is scored
+  final_results.csv / .md     validation and test log loss of the final models
+  predictions/                test-set probabilities of every final model
+  generation_*.csv / .md      generation-study diagnostics and example rollouts
+  figures/                    figures used in the report and slides
+report/                       written report sources
+```
+
+## Setup
+
+Python 3.13.
+
+```bash
+python3.13 -m venv .venv
+```
+
+```bash
+source .venv/bin/activate
+```
+
+```bash
+pip install -r requirements.txt
+```
+
+## Data
+
+Download the three files from the course link and put them in `data/`:
+
+```
+data/eventflow_train.csv
+data/eventflow_test.csv
+data/eventflow_test_labels.csv
+```
+
+Or point `EVENTFLOW_DATA_DIR` at another folder. The data is not committed: it is course-provided, and the training file (439 MB) is over GitHub's file-size limit. The first load writes a pickle cache to `data/cache/`.
+
+## Reproducing the results
+
+Run from the repository root:
+
+```bash
+jupyter execute --inplace notebooks/01_eda.ipynb
+```
+
+```bash
+python scripts/run_ngram_baselines.py
+```
+
+```bash
+python scripts/check_split_validity.py
+```
+
+```bash
+python scripts/run_classical.py
+```
+
+```bash
+python scripts/run_deep.py
+```
+
+```bash
+python scripts/run_generation.py
+```
+
+```bash
+python scripts/summarize_results.py
+```
+
+Final models and the test score. This reads the selection in `results/final_selection.json`, refits each selected model on all training data, and writes test predictions. Only `--score-test` reads `eventflow_test_labels.csv`.
+
+```bash
+python scripts/final_evaluation.py --score-test
+```
+
+Error analysis of the final models, from the out-of-fold predictions that `final_evaluation.py` saves in `results/oof/` (validation only, no test labels):
+
+```bash
+jupyter execute --inplace notebooks/02_error_analysis.ipynb
+```
+
+Each experiment script refreshes its own rows in `results/experiment_log.csv`. Approximate run times on an Apple-silicon laptop (14 CPU cores, the GPU via PyTorch MPS):
+
+| script | runtime |
+|---|---|
+| `run_classical.py` | about 2 hours (`--only C` for just the main runs, about 8 minutes) |
+| `run_deep.py` | about 6 hours for main runs and tuning (`--only D` for just the main runs, about 40 minutes) |
+| `run_generation.py` | about 10 minutes |
+
+The deep models use the GPU when one is available and fall back to the CPU otherwise.
+
+The report (`report/main.tex`, LaTeX) builds locally with `tectonic` from inside `report/`, reading figures from `results/figures/`. For Overleaf, pack it with its figures and upload the zip (New Project → Upload Project):
+
+```bash
+bash scripts/pack_report.sh
+```
+
+Run the tests:
+
+```bash
+python -m unittest discover -s tests -t .
+```
+
+## Validation protocol
+
+Test prefixes are 90-220 events long and come from systems never seen in training. Local validation mirrors this (`src/eventflow/validation.py`):
+
+- **5 folds of whole sequences** (seed 2210): a system is never in both training and validation.
+- **Scored only at test-like positions**: rows where the observed prefix is 90-220 events long. The first ~60 events of every history follow a different regime, so scoring all positions would measure the wrong problem.
+- Reported number: mean log loss over folds, with the standard deviation across folds.
+- Every preprocessing step that learns from data is fitted on the training folds only.
+- `eventflow_test_labels.csv` is used only for the final evaluation of the selected models, never for training or model selection.
+
+**Why not a rolling (forward-chaining) split?** Rolling splits protect against a shared timeline, where training on later periods leaks into earlier ones. Here there is none: every system, in train and test alike, runs on its own clock starting at t≈0. There is also no drift with system order (all p > 0.3). At equal training size, rolling and random whole-sequence splits give the same log loss on average (difference +0.001, against ±0.018 noise between steps). See `scripts/check_split_validity.py` and `results/split_check_*.csv`.
+
+**Lookahead guard.** Inside a history, the future must never reach a prediction. `cross_validate` enforces this on every experiment:
+- Some fold-0 validation histories are cut at random positions t.
+- The model's prediction at t on the cut copy must equal its prediction at t on the full history.
+- Any use of a later row, of the row's own target, or of whole-sequence statistics (length, mean, centred windows) fails the check. The experiment then raises an error and nothing is logged.
+- The result is recorded in the `leak_check` column of the log. `tests/test_leakage.py` shows the guard catching seven kinds of leak and passing causal features.
+
+## Results so far (validation)
+
+| exp | model | val log loss |
+|---|---|---|
+| B00 | class prior | 2.170 ± 0.003 |
+| B01 | previous-event transition table | 1.775 ± 0.003 |
+| B03 | n-gram, last 3 events | **1.645 ± 0.003** |
+
+Full table: [results/experiment_log.csv](results/experiment_log.csv).
+
+## Constraints followed
+
+- No pretrained models, pretrained embeddings or external data. All parameters are trained from scratch on `eventflow_train.csv`.
+- The test set is never used as training data.

@@ -1,0 +1,11 @@
+model,step,train_systems,val_systems,rolling_logloss,random_logloss_mean,random_logloss_sd,rolling_minus_random
+"n-gram, last 1 event(s)",1,1084,1084,1.7728,1.7736,0.0049,-0.0008
+"n-gram, last 1 event(s)",2,2168,1083,1.7869,1.7734,0.0049,0.0135
+"n-gram, last 1 event(s)",3,3251,1083,1.7687,1.7736,0.0024,-0.0048
+"n-gram, last 1 event(s)",4,4334,1083,1.7787,1.7751,0.0062,0.0036
+"n-gram, last 1 event(s)",5,5417,1083,1.7673,1.7746,0.0066,-0.0073
+"n-gram, last 3 event(s)",1,1084,1084,1.6684,1.6746,0.0038,-0.0062
+"n-gram, last 3 event(s)",2,2168,1083,1.6698,1.6520,0.0045,0.0178
+"n-gram, last 3 event(s)",3,3251,1083,1.6459,1.6507,0.0028,-0.0047
+"n-gram, last 3 event(s)",4,4334,1083,1.6510,1.6441,0.0045,0.0069
+"n-gram, last 3 event(s)",5,5417,1083,1.6359,1.6450,0.0036,-0.0091

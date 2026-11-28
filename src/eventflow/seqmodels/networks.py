@@ -1,0 +1,80 @@
+"""Two causal sequence architectures with the same token embedding and head.
+
+GRUNet            recurrent: a fixed-size state carried forward event by event.
+CausalTransformer self-attention over all earlier events (causal mask), so any
+                  past event can be looked up directly, not only through a state.
+
+Both output next-event logits at every position; position t only sees events
+0..t (GRU by construction, Transformer by the causal mask). No batch-level
+normalisation is used, so a history's predictions never depend on the other
+histories in the batch.
+"""
+
+from __future__ import annotations
+
+import torch
+from torch import nn
+
+from ..data import N_CLASSES
+
+
+class TokenEmbedding(nn.Module):
+    def __init__(self, n_cont: int, d_model: int, d_event: int = 32, d_cont: int = 64, dropout: float = 0.1):
+        super().__init__()
+        self.event = nn.Embedding(N_CLASSES, d_event)
+        self.severity = nn.Embedding(4, 4)
+        self.cont = nn.Sequential(nn.Linear(n_cont, d_cont), nn.GELU())
+        self.proj = nn.Sequential(nn.Linear(d_event + 4 + d_cont, d_model), nn.LayerNorm(d_model), nn.Dropout(dropout))
+
+    def forward(self, event, severity, cont):
+        return self.proj(torch.cat([self.event(event), self.severity(severity), self.cont(cont)], dim=-1))
+
+
+class Head(nn.Module):
+    def __init__(self, d_model: int, dropout: float):
+        super().__init__()
+        self.net = nn.Sequential(nn.LayerNorm(d_model), nn.Linear(d_model, d_model), nn.GELU(),
+                                 nn.Dropout(dropout), nn.Linear(d_model, N_CLASSES))
+
+    def forward(self, h):
+        return self.net(h)
+
+
+class GRUNet(nn.Module):
+    def __init__(self, n_cont: int, d_model: int = 128, n_layers: int = 2, dropout: float = 0.2):
+        super().__init__()
+        self.embed = TokenEmbedding(n_cont, d_model, dropout=dropout)
+        self.rnn = nn.GRU(d_model, d_model, num_layers=n_layers, batch_first=True,
+                          dropout=dropout if n_layers > 1 else 0.0)
+        self.head = Head(d_model, dropout)
+
+    def forward(self, event, severity, cont):
+        h, _ = self.rnn(self.embed(event, severity, cont))
+        return self.head(h)
+
+
+class CausalTransformer(nn.Module):
+    def __init__(self, n_cont: int, d_model: int = 128, n_layers: int = 4, n_heads: int = 4,
+                 d_ff: int = 256, dropout: float = 0.1, max_len: int = 256, context: int | None = None):
+        super().__init__()
+        self.embed = TokenEmbedding(n_cont, d_model, dropout=dropout)
+        self.pos = nn.Embedding(max_len, d_model)
+        layer = nn.TransformerEncoderLayer(d_model, n_heads, d_ff, dropout, activation="gelu",
+                                           batch_first=True, norm_first=True)
+        self.encoder = nn.TransformerEncoder(layer, n_layers, enable_nested_tensor=False)
+        self.head = Head(d_model, dropout)
+        self.context = context  # attend to at most this many most recent events (None = all)
+
+    def attention_mask(self, length: int, device) -> torch.Tensor:
+        i = torch.arange(length, device=device)
+        allowed = i[None, :] <= i[:, None]                       # no looking ahead
+        if self.context is not None:
+            allowed &= i[None, :] > i[:, None] - self.context     # limited look-back
+        return torch.zeros(length, length, device=device).masked_fill(~allowed, float("-inf"))
+
+    def forward(self, event, severity, cont):
+        L = event.shape[1]
+        positions = torch.arange(L, device=event.device).clamp(max=self.pos.num_embeddings - 1)
+        h = self.embed(event, severity, cont) + self.pos(positions)[None]
+        h = self.encoder(h, mask=self.attention_mask(L, event.device))
+        return self.head(h)

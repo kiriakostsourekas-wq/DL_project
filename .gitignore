@@ -1,0 +1,28 @@
+# Dataset: course-provided, ~480 MB (train CSV is over GitHub's 100 MB file limit).
+# Reproduction instructions in the README will say where to place these files.
+data/
+eventflow_*.csv
+
+# Course brief: keep out of the public repo
+AI2210 - Project.pdf
+
+# Python / Jupyter
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+.env
+
+# macOS
+.DS_Store
+results/logs/
+results/*.lock
+results/oof/
+report/*.zip
+report/*.pdf
+report/*.aux
+report/*.log
+report/*.bbl
+report/*.blg
+report/*.out

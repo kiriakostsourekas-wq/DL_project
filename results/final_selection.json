@@ -1,0 +1,23 @@
+{
+  "decided": "2026-11-27, before any test label was read",
+  "rule": "Per model family, the logged run with the lowest mean validation log loss (5-fold whole-sequence CV, prefix 90-220). Ensemble: all selected models, weights fitted on out-of-fold predictions (nested CV for its validation score). Baselines are scored on the test set as reference points only. No choice below may be revised after the test labels are read.",
+  "validation_at_selection": {
+    "logistic_regression": "T07 1.5307 (C01 1.5308)",
+    "boosted_trees": "T05 1.4603 (next best T01 1.4704)",
+    "gru": "G08 1.4329 (next best G07 1.4342; G09 combined 1.4550)",
+    "transformer": "R09 1.4692 (next best E16 1.4751, R07 1.4833)"
+  },
+  "models": {
+    "logistic_regression": "T07",
+    "boosted_trees": "T05",
+    "gru": "G08",
+    "transformer": "R09"
+  },
+  "baselines": {
+    "class_prior": "B00",
+    "previous_event": "B01",
+    "ngram_3": "B03",
+    "template_logreg": "C00"
+  },
+  "ensemble": ["gru", "transformer", "boosted_trees", "logistic_regression"]
+}

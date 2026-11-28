@@ -1,0 +1,11 @@
+check,statistic,p_value
+train: first timestamp of each system (min / median / max),0.05 / 1.34 / 7.50,
+test: first timestamp of each system (min / median / max),0.05 / 1.33 / 7.50,
+Spearman: length vs system ID order,rho = +0.005,0.6928056143169717
+Spearman: mean_vibration vs system ID order,rho = +0.009,0.4858479909886209
+Spearman: mean_coolant_flow vs system ID order,rho = +0.001,0.9631332134096057
+Spearman: mean_severity vs system ID order,rho = +0.012,0.3166339168666782
+Spearman: duration vs system ID order,rho = -0.004,0.7711727764518981
+Spearman: recovery_share vs system ID order,rho = -0.009,0.44417608350316967
+Chi-square: device_family vs system ID decile,,0.5476472638109757
+Permutation (whole systems): next-event mix vs system ID decile,chi2 = 310,0.82

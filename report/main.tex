@@ -2,8 +2,7 @@
 % Builds on Overleaf (pdfLaTeX) or locally with `tectonic main.tex`.
 % Figures are read from figures/ (Overleaf upload, see scripts/pack_report.sh)
 % or straight from ../results/figures/ when building inside the repository.
-% Numbers marked \pending{...} are not final yet: they depend on runs that are still going
-% or on the single final test evaluation.
+% \pending{...} marks text still to fill in (team and student names).
 
 \documentclass[11pt,a4paper]{article}
 
@@ -40,6 +39,7 @@
 \begin{document}
 
 % ================================================================ cover
+\pagenumbering{alph}
 \begin{titlepage}
   \centering
   \vspace*{4cm}
@@ -55,6 +55,7 @@
   Code, experiment log and results: \repourl\\[0.3em]
   \today
 \end{titlepage}
+\pagenumbering{arabic}
 
 % ================================================================ 1
 \section{Task and approach}
@@ -115,7 +116,7 @@ Every statistic is fitted on the training folds only, and every feature at row $
 
 \subsection{What helped and what did not}
 
-The signal lives in the event process. Event-history summaries are worth by far the most (counts +0.027, time since each type +0.018, timing +0.010); sensors help only through their slow trends (+0.005), and the current raw readings add almost nothing once trends are present. Several choices that looked sensible from the EDA made no measurable difference: per-system normalisation, spike removal, median instead of carry-forward imputation, and the context columns. The noise columns flagged by the EDA indeed add nothing. The current event and the three lags cost nothing to remove, but only because the count and since features already encode them: single-group ablations measure \emph{unique} contribution, not total information. On the training-data side, dropping the warm-up rows from training hurt (+0.007, 5/5 folds): the trees use the position feature to separate the regimes and gain from the extra data. Training on all rows instead of a 35\% subsample was the largest single tree improvement ($-0.014$).
+Event-history summaries are worth by far the most (Table~\ref{tab:features}); sensors help only through their slow trends, and the current readings add almost nothing once trends are present. Per-system normalisation, spike removal, median imputation and the context columns made no measurable difference, and the noise columns flagged by the EDA indeed add nothing. The current event and lags cost nothing to remove only because the count and since features already encode them: a single-group ablation measures \emph{unique} contribution. On the data side, dropping the warm-up rows from training hurt (+0.007, 5/5 folds): the trees separate the regimes through the position feature and gain from the extra data. Training on all rows instead of a 35\% subsample was the largest single tree improvement ($-0.014$).
 
 % ================================================================ 3
 \section{Validation and experimental protocol}
@@ -125,34 +126,34 @@ The signal lives in the event process. Event-history summaries are worth by far 
 
 \textbf{Why not a rolling split?} A forward-chaining split protects against a shared timeline. Here there is none: every system runs on its own clock from $t\approx0$ (first timestamps: min/median/max 0.05/1.34/7.50 in train and 0.05/1.33/7.50 in test), and no history statistic drifts with system order (Spearman $|\rho|\le0.012$, all $p>0.3$). At equal training size, rolling and random whole-history splits give the same \LL{} on average (difference $+0.001$ against a step-to-step spread of $\pm0.018$).
 
-\textbf{Lookahead guard.} Inside a history the future must never reach a prediction. Every cross-validation run cuts some fold-0 validation histories at random positions $t$ and requires the prediction at $t$ to be identical on the cut copy and on the full history. Use of a later row, of the row's own target, or of whole-history statistics fails the check and aborts the run; unit tests show it catching seven kinds of leak, including a Transformer without its causal mask. All 35 logged runs passed.
+\textbf{Lookahead guard.} Inside a history the future must never reach a prediction. Every cross-validation run cuts some fold-0 validation histories at random positions $t$ and requires the prediction at $t$ to be identical on the cut copy and on the full history. Use of a later row, of the row's own target, or of whole-history statistics fails the check and aborts the run; unit tests show it catching seven kinds of leak, including a Transformer without its causal mask. All 51 logged model runs passed.
 
 \textbf{Overfitting control and fair comparison.} Early stopping (trees and networks) uses an inner hold-out of 10\% of the \emph{training} systems, never the validation fold. All runs share the same folds, so each change is reported as a paired, fold-by-fold difference to its reference run; the sd of this difference ($\approx$0.0005--0.001) is far smaller than the fold-to-fold sd of either run ($\approx$0.0025). Re-running the selected deep models with other random seeds moves validation \LL{} by about 0.001 at most (GRU G08: 1.4329 with both seeds; Transformer R09: 1.4692, 1.4704, 1.4703), far below the gaps between model families. Every run is defined once in a registry by id and logged with its configuration, fold scores, leak-check result and git commit.
 
-\textbf{Final selection.} Per family, the logged run with the lowest validation \LL{}: logistic regression T07, trees T05, GRU G08, Transformer R09; plus an ensemble of these four whose weights are fitted on out-of-fold predictions (its own validation score from nested CV). The rule and the choices are recorded in \file{results/final_selection.json} \pending{and were committed before the test labels were read; the test record names that commit}.
+\textbf{Final selection.} Per family, the logged run with the lowest validation \LL{}: logistic regression T07, trees T05, GRU G08, Transformer R09; plus an ensemble of these four whose weights are fitted on out-of-fold predictions (its own validation score from nested CV). The rule and the choices are recorded in \file{results/final_selection.json} and were committed (commit \texttt{38e7586}) before the test labels were read; \file{results/final_test_record.txt} names that commit.
 
 % ================================================================ 4
 \section{Models}
 
 \begin{table}[t]
   \centering\small
-  \begin{tabularx}{\linewidth}{@{}l X r@{}}
+  \begin{tabularx}{\linewidth}{@{}l X r r@{}}
     \toprule
-    model & what it sees and how it summarises the past & val \LL{} \\
+    model & what it sees and how it summarises the past & val \LL{} & test \LL{} \\
     \midrule
-    class prior & nothing & 2.170 \\
-    previous-event table & the last event & 1.775 \\
-    n-gram (B03) & the last 3 events, interpolated with shorter contexts & 1.645 \\
-    template logistic regression (C00) & the current row only & 1.729 \\
+    class prior (B00) & nothing & 2.170 & 2.171 \\
+    previous-event table (B01) & the last event & 1.775 & 1.807 \\
+    template logistic regression (C00) & the current row only & 1.729 & 1.752 \\
+    n-gram (B03) & the last 3 events, interpolated with shorter contexts & 1.645 & 1.671 \\
     \midrule
-    logistic regression (C01) & engineered features, linear & 1.531 \\
-    gradient-boosted trees (T05) & engineered features, learned interactions & 1.460 \\
-    causal Transformer (R09) & raw event tokens, attention over the last 20 events & 1.469 \\
-    GRU (G08) & raw event tokens, learned recurrent state & 1.433 \\
-    ensemble & \pending{weighted average of the above} & \pending{} \\
+    logistic regression (T07) & engineered features, linear & 1.531 & 1.530 \\
+    causal Transformer (R09) & raw event tokens, attention over the last 20 events & 1.469 & 1.497 \\
+    gradient-boosted trees (T05) & engineered features, learned interactions & 1.460 & 1.472 \\
+    GRU (G08) & raw event tokens, learned recurrent state & \textbf{1.433} & \textbf{1.465} \\
+    ensemble (X01) & weighted average: GRU 0.65, trees 0.24, Transformer 0.11, logistic regression 0 & \textbf{1.427} & \textbf{1.452} \\
     \bottomrule
   \end{tabularx}
-  \caption{Validation \LL{} of the best run per family (fold sd 0.002--0.003 for all). The template-equivalent model (C00, 1.729) is in line with the course's test reference of $\sim$1.75.}
+  \caption{Validation \LL{} (5-fold CV, fold sd 0.002--0.003 for every model; nested CV for the ensemble) and test \LL{} (900 test prefixes, scored once; 95\% bootstrap intervals are about $\pm0.08$ wide). Our versions of the course's test references land where expected: uniform 2.639 (course 2.64), previous-event table 1.807 ($\sim$1.81), template 1.752 ($\sim$1.75).}
   \label{tab:models}
 \end{table}
 
@@ -171,7 +172,7 @@ The signal lives in the event process. Event-history summaries are worth by far 
 
 \subsection{Final results}
 
-\pending{Table: validation and test \LL{} of each final model with a bootstrap 95\% CI over test histories, and the paired test difference to the best model. Course references on the test set: uniform 2.64, previous-event table $\sim$1.81, template logistic regression $\sim$1.75.}
+Table~\ref{tab:models} gives the test \LL{}, scored once after the selection was committed. All nine models rank in exactly the same order on test as in validation. Test numbers lie 0.00--0.03 above validation, a shift shared by all models (the same 900 histories) and well inside the test intervals of about $\pm0.08$ (one prediction per history). The ensemble is best on both (nested validation 1.427; test 1.452 [1.370, 1.534]) and, in paired bootstrap over test histories, beats every single model: the GRU by 0.013 [0.005, 0.023], the trees by 0.020 [0.002, 0.038], the Transformer by 0.045 [0.025, 0.066]. It gives the logistic regression zero weight: the trees use the same features better. The GRU is the best single model on both sets (test 1.465 [1.379, 1.557]). Its margin over the trees is 0.007 on test against 0.027 in validation; 900 test predictions cannot resolve a gap of that size, while validation rests on 597k rows with a paired sd of 0.001.
 
 \begin{figure}[t]
   \centering
@@ -241,18 +242,18 @@ We analyse the GRU's out-of-fold predictions on all 596{,}953 validation rows (\
 
 \textbf{Marginal realism is not enough.} At temperature 1 the GRU matches the real event frequencies, but so does sampling from frequencies alone (Table~\ref{tab:generation}); that reference fails every ordering diagnostic (bigram JSD 0.149 vs 0.005).
 
-\textbf{Local transitions.} The GRU and the Markov chain both reach the bigram floor, but only the GRU reaches the trigram floor (0.061 vs 0.096 for Markov): it captures structure beyond one step.
-
-\textbf{Longer-range structure.} The probability that an event recurs within the next 1--10 steps matches reality for the GRU (0.005, floor 0.005) but not for the Markov chain (0.092), which cannot produce realistic bursts and regime persistence. The share of \ev{RECOVERY} in a prefix predicts its share in the continuation about as strongly for GRU rollouts (0.20) as in real data (0.19), while the Markov chain forgets the prefix after one step (0.04).
+\textbf{Ordering and longer-range structure.} The GRU and the Markov chain both reach the bigram floor, but only the GRU reaches the trigram floor (0.061 vs 0.096). The probability that an event recurs within the next 1--10 steps matches reality for the GRU (error 0.005, floor 0.005) but not for the Markov chain (0.092), which cannot produce realistic bursts and regime persistence. The share of \ev{RECOVERY} in a prefix predicts its share in the continuation about as strongly for GRU rollouts (0.20) as in real data (0.19); the Markov chain forgets the prefix after one step (0.04).
 
 \textbf{Diversity and memorisation.} Sampled continuations are as varied as real ones (distinct 4-grams 0.300 vs 0.309), as novel with respect to the training set (47\% of 8-grams never occur in training, 48\% for real continuations), and the 20 samples from one prefix were never identical. There is no sign of memorisation. Greedy decoding shows why sampling is needed: it collapses into one repeating loop per prefix (duplicate rate 1.0, distinct 4-grams 0.012). Temperature 0.7 over-produces the dominant patterns (self-recurrence error 0.11).
 
-\textbf{Timing and failure modes.} Gap and burst-length distributions match the floor, partly by construction of the gap sampler; generated sequences are slightly denser than real ones (8.73 vs 8.51 events per 10 time units). Individual rollouts can stay in one mode for a long run (e.g.\ seven \ev{COOLING\_FAULT}s in a row where the real continuation moves on to a component replacement). The aggregate self-recurrence matches, so such runs are not over-produced on average; what the generator lacks is the timing of when a run ends, plausibly because it does not see the sensor trends that the predictive models use. \pending{One representative rollout vs the real continuation, from \file{results/generation_examples.md}.}
+\textbf{Timing and failure modes.} Gap and burst-length distributions match the floor, partly by construction of the gap sampler; generated sequences are slightly denser than real ones (8.73 vs 8.51 events per 10 time units). Individual rollouts can stay in one mode too long (e.g.\ seven \ev{COOLING\_FAULT}s in a row where the real continuation moves on to a component replacement). Self-recurrence matches on average, so such runs are not over-produced; what the generator lacks is the timing of when a run ends, plausibly because it does not see the sensor trends.
 
 % ================================================================ 7
 \section{Conclusions and limitations}
 
-\pending{Final summary once the test evaluation is done: which model wins and by how much, what the ablations say about where the signal is, and the main limitations (single simulated dataset; one seed for most deep runs; rare classes stay near-unpredictable).}
+A validation protocol that copies the test (whole-system folds, scoring in the test window, a lookahead guard on every run, paired comparisons) resolved differences of about 0.001 and ordered the models as the test set did. The signal is in the event history: count, recency and timing summaries carry the classical models, while sensors matter only through slow trends. The GRU, which learns its own summary from raw events, sensors and gaps, is the best single model (validation 1.433, test 1.465). It gains most at regime changes; in settled regimes the trees' count features identify the state as well. The Transformer needed an explicit 20-event window to come close. A weighted ensemble of GRU, trees and Transformer is best overall (test 1.452, against 1.752 for the course template). The remaining loss is not miscalibration but uncertainty about regime changes and rare events. Sampled GRU rollouts match real continuations on marginal, ordering, long-range, diversity and timing diagnostics, where a Markov chain fails beyond one step and greedy decoding collapses.
+
+\textbf{Limitations.} One simulated dataset; most deep runs use one seed (re-runs moved results by at most 0.001); 900 test predictions cannot separate the top single models; and the generator does not see the sensor trends that may signal when a run ends.
 
 % TODO: AI-use statement here if the course requires one.
 

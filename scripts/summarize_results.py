@@ -124,7 +124,8 @@ def comparison_figure(comp: pd.DataFrame) -> None:
     yy = np.arange(len(t))
     deep = t.index.isin(["GRU", "causal Transformer"])
     classical = t.index.str.contains("logistic|trees")
-    colors = np.where(deep, SERIES[0], np.where(classical, SERIES[1], INK_MUTED))
+    ensemble = t.index == "ensemble"
+    colors = np.where(deep, SERIES[0], np.where(classical, SERIES[1], np.where(ensemble, SERIES[6], INK_MUTED)))
     ax.errorbar(t["val_logloss"], yy, xerr=t["sd"], fmt="none", ecolor=INK_MUTED, elinewidth=1, capsize=3)
     ax.scatter(t["val_logloss"], yy, c=colors, s=60, zorder=3, edgecolor="#fcfcfb", linewidth=1.5)
     for y, (v, e) in enumerate(zip(t["val_logloss"], t["exp_id"])):
@@ -137,7 +138,7 @@ def comparison_figure(comp: pd.DataFrame) -> None:
     ax.margins(x=0.12)
     from matplotlib.lines import Line2D
     ax.legend(handles=[Line2D([], [], marker="o", ls="", color=c, label=l) for c, l in
-                       [(SERIES[0], "deep"), (SERIES[1], "classical"), (INK_MUTED, "reference")]],
+                       [(SERIES[0], "deep"), (SERIES[1], "classical"), (SERIES[6], "ensemble"), (INK_MUTED, "reference")]],
               loc="upper right", fontsize=8)
     savefig(fig, "model_comparison")
     plt.close(fig)

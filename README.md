@@ -38,16 +38,17 @@ src/eventflow/
   baselines.py                class prior / n-gram models
   analysis.py                 mutual-information tools used in EDA
   plotting.py                 shared figure style
-tests/                        unit tests: leak guard, validation split
+tests/                        unit tests: leak guard, validation split, features, models, test scoring
 results/
   experiment_log.csv          one row per experiment: every reported validation number
   split_check_*.csv           evidence for the validation design
   final_selection.json        the chosen final models, fixed before the test set is scored
   final_results.csv / .md     validation and test log loss of the final models
+  final_test_record.txt       when the test labels were scored, and at which commit
   predictions/                test-set probabilities of every final model
   generation_*.csv / .md      generation-study diagnostics and example rollouts
   figures/                    figures used in the report and slides
-report/                       written report sources
+report/                       the written report (LaTeX: main.tex, references.bib)
 ```
 
 ## Setup
@@ -162,15 +163,23 @@ Test prefixes are 90-220 events long and come from systems never seen in trainin
 - Any use of a later row, of the row's own target, or of whole-sequence statistics (length, mean, centred windows) fails the check. The experiment then raises an error and nothing is logged.
 - The result is recorded in the `leak_check` column of the log. `tests/test_leakage.py` shows the guard catching seven kinds of leak and passing causal features.
 
-## Results so far (validation)
+## Results
 
-| exp | model | val log loss |
-|---|---|---|
-| B00 | class prior | 2.170 ± 0.003 |
-| B01 | previous-event transition table | 1.775 ± 0.003 |
-| B03 | n-gram, last 3 events | **1.645 ± 0.003** |
+Validation: 5-fold whole-sequence CV at prefix length 90-220 (mean ± sd over folds; nested CV for the ensemble). Test: the 900 provided test prefixes, scored once, after the selection in `results/final_selection.json` was committed (`results/final_test_record.txt`). 95% bootstrap intervals over test histories.
 
-Full table: [results/experiment_log.csv](results/experiment_log.csv).
+| exp | model | val log loss | test log loss [95% CI] |
+|---|---|---|---|
+| B00 | class prior | 2.170 ± 0.003 | 2.171 [2.120, 2.225] |
+| B01 | previous-event table | 1.775 ± 0.003 | 1.807 [1.731, 1.887] |
+| C00 | logistic regression, current row (course template) | 1.729 ± 0.002 | 1.752 [1.675, 1.831] |
+| B03 | n-gram, last 3 events | 1.645 ± 0.003 | 1.671 [1.590, 1.757] |
+| T07 | logistic regression, engineered features | 1.531 ± 0.003 | 1.530 [1.446, 1.613] |
+| R09 | causal Transformer | 1.469 ± 0.003 | 1.497 [1.406, 1.586] |
+| T05 | gradient-boosted trees | 1.460 ± 0.003 | 1.472 [1.389, 1.561] |
+| G08 | GRU | 1.433 ± 0.003 | 1.465 [1.379, 1.557] |
+| X01 | ensemble (GRU 0.65, trees 0.24, Transformer 0.11, logistic regression 0) | **1.427 ± 0.003** | **1.452 [1.370, 1.534]** |
+
+The models rank in the same order on validation and test. On test the ensemble beats each single model in paired bootstrap (GRU by 0.013 [0.005, 0.023]). Every experiment: [results/experiment_log.csv](results/experiment_log.csv), summarised in [results/results_table.md](results/results_table.md); final numbers in [results/final_results.md](results/final_results.md).
 
 ## Constraints followed
 

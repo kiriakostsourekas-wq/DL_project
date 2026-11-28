@@ -26,3 +26,6 @@ report/*.log
 report/*.bbl
 report/*.blg
 report/*.out
+
+# local editor / preview config
+.claude/

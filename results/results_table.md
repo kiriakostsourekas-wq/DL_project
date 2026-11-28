@@ -1,6 +1,6 @@
 # Results (validation: 5-fold whole-sequence CV, scored at prefix length 90-220)
 
-Leak check: 51/51 runs passed
+Leak check: 52/52 runs passed
 
 ## Best run per model family
 
@@ -14,6 +14,7 @@ Leak check: 51/51 runs passed
 | gradient-boosted trees | T05 | 1.4603 ± 0.0026 | C02, all training rows (no subsample) |
 | causal Transformer | R09 | 1.4692 ± 0.0030 | D02, lr 3e-3 + context last 20 events (R07+E16 combined) |
 | GRU | G08 | 1.4329 ± 0.0032 | D01, 50 epochs |
+| ensemble | X01 | 1.4265 ± 0.0031 | weights fitted on out-of-fold predictions |
 
 ## Classical tuning: paired difference vs reference run
 
@@ -139,3 +140,4 @@ Leak check: 51/51 runs passed
 | G08-s1 | GRU | D01, 50 epochs | 1.4329 ± 0.0024 |
 | R09-s1 | causal Transformer | D02, lr 3e-3 + context last 20 events (R07+E16 combined) | 1.4704 ± 0.0028 |
 | R09-s2 | causal Transformer | D02, lr 3e-3 + context last 20 events (R07+E16 combined) | 1.4703 ± 0.0012 |
+| X01 | weighted average of gru + transformer + boosted_trees + logistic_regression | weights fitted on out-of-fold predictions | 1.4265 ± 0.0031 |

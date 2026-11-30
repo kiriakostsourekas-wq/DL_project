@@ -1,0 +1,11 @@
+context,order,with_severity,heldout_logloss
+last 0 events,0,False,2.1695
+last 1 events,1,False,1.7746
+last 2 events,2,False,1.6752
+last 3 events,3,False,1.6446
+last 4 events,4,False,1.6651
+last 5 events,5,False,1.7239
+last 6 events,6,False,1.8024
+last 1 events + severities,1,True,1.7687
+last 2 events + severities,2,True,1.6769
+last 3 events + severities,3,True,1.689

@@ -67,7 +67,9 @@ _STRING_COLS = ["sequence_id", "event_type", "subsystem", "operator_group", "dev
 def data_dir() -> Path:
     """Folder holding the three CSVs: $EVENTFLOW_DATA_DIR, else <repo>/data."""
     path = Path(os.environ.get("EVENTFLOW_DATA_DIR", REPO_ROOT / "data"))
-    missing = [f for f in (TRAIN_FILE, TEST_FILE, TEST_LABELS_FILE) if not (path / f).exists()]
+    # Round 2: the labels file is only required by load_test_labels(), so EDA and CV
+    # can run from a folder that does not contain the test labels at all.
+    missing = [f for f in (TRAIN_FILE, TEST_FILE) if not (path / f).exists()]
     if missing:
         raise FileNotFoundError(
             f"Missing {missing} in {path}. Put the EventFlow CSVs in <repo>/data/ "
@@ -113,6 +115,8 @@ def load_test() -> pd.DataFrame:
 
 def load_test_labels() -> pd.DataFrame:
     """True next event per test sequence. Final evaluation only: never train on these."""
+    if not (data_dir() / TEST_LABELS_FILE).exists():
+        raise FileNotFoundError(f"{TEST_LABELS_FILE} not in {data_dir()} (final evaluation only)")
     labels = pd.read_csv(data_dir() / TEST_LABELS_FILE, dtype="string")
     labels["next_event_id"] = labels["next_event"].map(EVENT_TO_ID).astype("int8")
     return labels

@@ -1,0 +1,11 @@
+E2H00    gradient-boosted trees   round-1 default groups (baseline rerun)  1.4744 folds [1.4726, 1.4733, 1.4776, 1.4762, 1.4722] 29.3 min  passed: 120 truncated histories, max |diff| 0.00e+00 (atol 1e-05)
+E2H01    gradient-boosted trees   defaults + run_length                    1.4746 folds [1.4733, 1.474, 1.4771, 1.4765, 1.472] 5.9 min  passed: 120 truncated histories, max |diff| 0.00e+00 (atol 1e-05)
+E2H07    gradient-boosted trees   defaults + ngram_soft                    1.4822 folds [1.4807, 1.4805, 1.4849, 1.485, 1.4801] 6.9 min  passed: 120 truncated histories, max |diff| 0.00e+00 (atol 1e-05)
+E2H05    gradient-boosted trees   defaults + early_mix                     1.4749 folds [1.4725, 1.4743, 1.478, 1.4774, 1.4726] 7.2 min  passed: 120 truncated histories, max |diff| 0.00e+00 (atol 1e-05)
+E2H03    gradient-boosted trees   defaults + long_lags                     1.4738 folds [1.4727, 1.4721, 1.477, 1.4763, 1.471] 6.7 min  passed: 120 truncated histories, max |diff| 0.00e+00 (atol 1e-05)
+E2H02    gradient-boosted trees   defaults + severity_lags                 1.4738 folds [1.4723, 1.473, 1.4765, 1.4762, 1.4712] 5.6 min  passed: 120 truncated histories, max |diff| 0.00e+00 (atol 1e-05)
+E2H04    gradient-boosted trees   defaults + gap_flags                     1.4745 folds [1.4734, 1.4744, 1.4772, 1.4761, 1.4712] 12.4 min  passed: 120 truncated histories, max |diff| 0.00e+00 (atol 1e-05)
+E2H06    gradient-boosted trees   defaults + dynamics                      1.4750 folds [1.4724, 1.4745, 1.478, 1.478, 1.472] 5.9 min  passed: 120 truncated histories, max |diff| 0.00e+00 (atol 1e-05)
+QUEUE_DONE
+E2H90    gradient-boosted trees   defaults + long_lags+run_length          1.4740 folds [1.4726, 1.4726, 1.4766, 1.4757, 1.4726] 6.1 min  passed: 120 truncated histories, max |diff| 0.00e+00 (atol 1e-05)
+QUEUE2_DONE

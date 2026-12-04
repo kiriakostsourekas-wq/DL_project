@@ -20,9 +20,9 @@ import torch.nn.functional as F
 
 from ..data import N_CLASSES
 from .encoding import IGNORE, EncodedSequences, SequenceEncoder
-from .networks import CausalTransformer, GRUNet
+from .networks import CausalTransformer, GRUNet, LateFusionGRU
 
-ARCHS = {"gru": GRUNet, "transformer": CausalTransformer}
+ARCHS = {"gru": GRUNet, "transformer": CausalTransformer, "gru_late": LateFusionGRU}
 
 
 def default_device() -> torch.device:
@@ -86,7 +86,8 @@ class SequenceModel:
             early = np.arange(train.target.shape[1])[None, :] < self.min_index
             train.target = np.where(early, IGNORE, train.target)
 
-        self.net_ = ARCHS[self.arch](n_cont=self.encoder_.n_cont, **self.net_kwargs).to(self.device)
+        extra = {"n_late": self.encoder_.n_late} if self.arch == "gru_late" else {}
+        self.net_ = ARCHS[self.arch](n_cont=self.encoder_.n_cont, **extra, **self.net_kwargs).to(self.device)
         opt = torch.optim.AdamW(self.net_.parameters(), lr=self.lr, weight_decay=self.weight_decay)
         steps_per_epoch = math.ceil(len(train) / self.batch_size)
         total = steps_per_epoch * self.max_epochs

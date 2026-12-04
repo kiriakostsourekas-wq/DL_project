@@ -78,3 +78,32 @@ class CausalTransformer(nn.Module):
         h = self.embed(event, severity, cont) + self.pos(positions)[None]
         h = self.encoder(h, mask=self.attention_mask(L, event.device))
         return self.head(h)
+
+
+class LateFusionGRU(nn.Module):
+    """F01: the G08 GRU, with engineered history features joined only at the head.
+
+    `cont` carries the token channels first and `n_late` engineered features last
+    (counts / recency / timing / decay at the current row, all causal). The GRU
+    reads only the token channels; the late features go through a small MLP and
+    are concatenated with the GRU state right before the classification head.
+    So the recurrence learns its own summary and the head can correct it with
+    exact counts the GRU would otherwise have to approximate.
+    """
+
+    def __init__(self, n_cont: int, n_late: int, d_model: int = 128, n_layers: int = 2, dropout: float = 0.2,
+                 d_late: int = 64):
+        super().__init__()
+        self.n_late = n_late
+        n_tok = n_cont - n_late
+        self.embed = TokenEmbedding(n_tok, d_model, dropout=dropout)
+        self.rnn = nn.GRU(d_model, d_model, num_layers=n_layers, batch_first=True,
+                          dropout=dropout if n_layers > 1 else 0.0)
+        self.late = nn.Sequential(nn.Linear(n_late, d_late), nn.GELU(), nn.Dropout(dropout))
+        self.fuse = nn.Linear(d_model + d_late, d_model)
+        self.head = Head(d_model, dropout)
+
+    def forward(self, event, severity, cont):
+        tok, late = cont[..., : cont.shape[-1] - self.n_late], cont[..., cont.shape[-1] - self.n_late:]
+        h, _ = self.rnn(self.embed(event, severity, tok))
+        return self.head(self.fuse(torch.cat([h, self.late(late)], dim=-1)))

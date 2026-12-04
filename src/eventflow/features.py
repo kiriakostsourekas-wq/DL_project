@@ -27,6 +27,7 @@ Round-2 candidate groups (all OFF by default; see eda/FEATURE_RECOMMENDATIONS.md
   early_mix       event mix of the warm-up window (first 60 events) and of the whole prefix so far
   dynamics        20-event slope and standard deviation of key sensors
   ngram_soft      smoothed 1/2/3-gram next-event probabilities (tables fitted on training histories only)
+  decay           (W03) exponentially decayed count of each event type: half-life in events and in time units
 """
 
 from __future__ import annotations
@@ -45,7 +46,8 @@ TREND_SENSORS = [
     "vibration_avg", "temperature_avg", "coolant_flow", "pressure_reading",
     "load_reading", "power_draw", "efficiency_estimate", "control_signal",
 ]
-ROUND2_GROUPS = ["run_length", "severity_lags", "long_lags", "gap_flags", "early_mix", "dynamics", "ngram_soft"]
+ROUND2_GROUPS = ["run_length", "severity_lags", "long_lags", "gap_flags", "early_mix", "dynamics", "ngram_soft",
+                 "decay"]
 ALL_GROUPS = [
     "event", "lags", "measurements", "trends", "system_norm", "history_counts",
     "history_since", "timing", "position", "context", "noise",
@@ -55,6 +57,8 @@ EARLY_WINDOW = 60        # events; the warm-up regime measured in EDA
 NGRAM_ORDERS = (1, 2, 3)
 NGRAM_ALPHA = 1.0
 
+DECAY_EVENT_HALF_LIVES = (5.0, 20.0)   # events
+DECAY_TIME_HALF_LIVES = (10.0,)       # time units
 SINCE_CAP = 250          # events; "never seen in this history" is encoded as the cap
 TIME_SINCE_CAP = 500.0   # time units
 TS_SCALE = 100_000       # timestamps have 5 decimals: integer arithmetic for exact time windows
@@ -299,6 +303,15 @@ class FeatureBuilder:
                 for k, e in enumerate(EVENT_TYPES):
                     out[f"ng{order}_p_{_short(e)}"] = np.log(probs[:, k])
 
+        if "decay" in self.groups:
+            ts = df["timestamp"].to_numpy(dtype=float)
+            first = idx == seq_start
+            gap = np.where(first, 0.0, ts - ts[np.maximum(idx - 1, 0)])
+            for name, factor in _decay_factors(gap, first, DECAY_EVENT_HALF_LIVES, DECAY_TIME_HALF_LIVES):
+                d = _decayed_counts(ev, factor, first)
+                for k, e in enumerate(EVENT_TYPES):
+                    out[f"decay_{name}_{_short(e)}"] = d[:, k]
+
         X = pd.DataFrame(out, index=df.index).astype("float32")
         self.feature_names_ = list(X.columns)
         self.categorical_ = [c in CATEGORICAL for c in X.columns]
@@ -402,3 +415,30 @@ class _Float32Dict(dict):
 
     def __setitem__(self, key, value):
         super().__setitem__(key, np.asarray(value, dtype=np.float32))
+
+
+def _decay_factors(gap, first, event_hls, time_hls):
+    """Per-row multiplicative decay applied to the previous state (0 at a history start)."""
+    for h in event_hls:
+        yield f"e{h:g}", np.where(first, 0.0, 0.5 ** (1.0 / h))
+    for h in time_hls:
+        yield f"t{h:g}", np.where(first, 0.0, 0.5 ** (np.maximum(gap, 0.0) / h))
+
+
+def _decayed_counts(ev: np.ndarray, factor: np.ndarray, first: np.ndarray) -> np.ndarray:
+    """d_t = factor_t * d_{t-1} + onehot(ev_t); factor is 0 at a history start, so state resets.
+
+    Causal by construction: row t uses rows <= t of the same history only.
+    Equivalently d_t = sum_{s<=t} onehot_s * prod_{s<r<=t} factor_r.
+    """
+    n = len(ev)
+    out = np.zeros((n, N_CLASSES), dtype=np.float64)
+    state = np.zeros(N_CLASSES)
+    # plain recurrence; ~1-2 s per million rows
+    f = factor.tolist()
+    e = ev.tolist()
+    for t in range(n):
+        state *= f[t]
+        state[e[t]] += 1.0
+        out[t] = state
+    return out

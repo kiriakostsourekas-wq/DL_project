@@ -109,6 +109,19 @@ DEEP = {
             {**TRF, "lr": 3e-3, "net_kwargs": {"context": 20}}),
 }
 
+# --------------------------------------------------------- round 2 (CPU box run)
+LATE = ["history_counts", "history_since", "timing"]
+CLASSICAL.update({
+    "W03": ("gradient-boosted trees", "T05 plus exponential decay counts (half-life 5, 20 events; 10 time units)",
+            {**HGB, "groups": DEFAULT_GROUPS + ["decay"], "row_subsample": 1.0}),
+})
+DEEP.update({
+    "F01": ("late-fusion GRU", "G08 with counts, recency and timing features joined only at the head",
+            {"arch": "gru_late", "max_epochs": 50, "encoder_kwargs": {"late_groups": LATE}}),
+    "F02": ("late-fusion GRU", "F01 plus decay counts at the head",
+            {"arch": "gru_late", "max_epochs": 50, "encoder_kwargs": {"late_groups": LATE + ["decay"]}}),
+})
+
 ALL = {**BASELINES, **CLASSICAL, **DEEP}
 
 

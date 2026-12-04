@@ -61,15 +61,16 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("ids")
     ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--seed", type=int, default=None)
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
     train = D.add_next_event(D.load_train())
     test = D.load_test()
     test["next_event_id"] = -1
     for e in a.ids.split(","):
-        kw = {}
-        builder = None
-        if registry_family(e) == "deep":
-            def builder(e=e):
-                m = build_model(e); m.device = torch.device("cpu"); return m
-        run(e, train, test, builder=builder)
+        def builder(e=e):
+            m = build_model(e, a.seed)
+            if registry_family(e) == "deep":
+                m.device = torch.device("cpu")
+            return m
+        run(e, train, test, builder=builder, tag=e if a.seed is None else f"{e}-s{a.seed}")

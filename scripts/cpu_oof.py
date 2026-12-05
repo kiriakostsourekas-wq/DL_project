@@ -35,14 +35,26 @@ def run(exp_id: str, train, test, builder=None, tag=None, extra_kwargs=None):
         return
     li, order = test_last_rows(test)
     test_probs = []
+    parts = RUNS / "oof" / "parts" / tag
+    parts.mkdir(parents=True, exist_ok=True)
 
     def fit_predict(tr, va):
+        # Resumable: each fold's predictions are cached; a restarted job skips finished folds.
+        k = len(test_probs) + 1
+        cache = parts / f"fold{k}.npz"
+        if cache.exists():
+            c = np.load(cache)
+            if len(c["va"]) == len(va):
+                test_probs.append(c["test"])
+                print(f"  {tag} fold {k} loaded from cache", flush=True)
+                return c["va"]
         t = time.time()
         model = (builder() if builder else build_model(exp_id))
         model.fit(tr)
         test_probs.append(model.predict_proba(test)[li])
         p = model.predict_proba(va)
-        print(f"  {tag} fold {len(test_probs)} done in {(time.time()-t)/60:.1f} min", flush=True)
+        np.savez_compressed(cache, va=p.astype(np.float32), test=test_probs[-1].astype(np.float32))
+        print(f"  {tag} fold {k} done in {(time.time()-t)/60:.1f} min", flush=True)
         return p
 
     t0 = time.time()

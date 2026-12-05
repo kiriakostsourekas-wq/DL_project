@@ -92,13 +92,14 @@ class LateFusionGRU(nn.Module):
     """
 
     def __init__(self, n_cont: int, n_late: int, d_model: int = 128, n_layers: int = 2, dropout: float = 0.2,
-                 d_late: int = 64):
+                 d_late: int = 64, cell: str = "gru"):
         super().__init__()
         self.n_late = n_late
         n_tok = n_cont - n_late
         self.embed = TokenEmbedding(n_tok, d_model, dropout=dropout)
-        self.rnn = nn.GRU(d_model, d_model, num_layers=n_layers, batch_first=True,
-                          dropout=dropout if n_layers > 1 else 0.0)
+        rnn = {"gru": nn.GRU, "lstm": nn.LSTM}[cell]
+        self.rnn = rnn(d_model, d_model, num_layers=n_layers, batch_first=True,
+                       dropout=dropout if n_layers > 1 else 0.0)
         self.late = nn.Sequential(nn.Linear(n_late, d_late), nn.GELU(), nn.Dropout(dropout))
         self.fuse = nn.Linear(d_model + d_late, d_model)
         self.head = Head(d_model, dropout)

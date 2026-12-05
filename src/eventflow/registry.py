@@ -120,6 +120,14 @@ DEEP.update({
             {"arch": "gru_late", "max_epochs": 50, "encoder_kwargs": {"late_groups": LATE}}),
     "F02": ("late-fusion GRU", "F01 plus decay counts at the head",
             {"arch": "gru_late", "max_epochs": 50, "encoder_kwargs": {"late_groups": LATE + ["decay"]}}),
+    # round 2b (5 Dec evening)
+    "F03": ("late-fusion GRU", "F01 with a richer head: + decay, trends, system_norm, severity_lags, gap_flags, run_length; d_late 128",
+            {"arch": "gru_late", "max_epochs": 50, "net_kwargs": {"d_late": 128},
+             "encoder_kwargs": {"late_groups": LATE + ["decay", "trends", "system_norm", "severity_lags",
+                                                       "gap_flags", "run_length"]}}),
+    "L02": ("late-fusion LSTM", "F01 with an LSTM instead of a GRU (architecture diversity)",
+            {"arch": "gru_late", "max_epochs": 50, "net_kwargs": {"cell": "lstm"},
+             "encoder_kwargs": {"late_groups": LATE}}),
 })
 
 ALL = {**BASELINES, **CLASSICAL, **DEEP}

@@ -125,6 +125,8 @@ DEEP.update({
             {"arch": "gru_late", "max_epochs": 50, "net_kwargs": {"d_late": 128},
              "encoder_kwargs": {"late_groups": LATE + ["decay", "trends", "system_norm", "severity_lags",
                                                        "gap_flags", "run_length"]}}),
+    "F04": ("late-fusion GRU", "F01 trained longer: 80 epochs (cosine schedule stretched), patience 6 (G08/F01 best epochs sat near the 50-epoch cap)",
+            {"arch": "gru_late", "max_epochs": 80, "patience": 6, "encoder_kwargs": {"late_groups": LATE}}),
     "L02": ("late-fusion LSTM", "F01 with an LSTM instead of a GRU (architecture diversity)",
             {"arch": "gru_late", "max_epochs": 50, "net_kwargs": {"cell": "lstm"},
              "encoder_kwargs": {"late_groups": LATE}}),

@@ -33,6 +33,6 @@ compared with a baseline rerun under identical settings (paired by fold). Logged
 ## Rules
 
 - `eventflow_test_labels.csv` is never read. The scripts run from a data folder that contains only the train and test CSVs
-  (`EVENTFLOW_DATA_DIR=/workspace/eventflow-context/data-nolabels`), and `data_dir()` no longer requires the labels file.
+  (`EVENTFLOW_DATA_DIR=<folder with train/test CSVs>`), and `data_dir()` no longer requires the labels file.
 - Test features are used only for the shift section.
 - `results/experiment_log.csv` and all round-1 result files are untouched.

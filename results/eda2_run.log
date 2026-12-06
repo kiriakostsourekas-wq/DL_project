@@ -9,7 +9,7 @@
 [    15s] systems done
 [    16s] novelty done
 [    20s] shift done
-[    20s] wrote /workspace/eventflow-context/round2-eda/results/eda2/summary.json
+[    20s] wrote <repo>/results/eda2/summary.json
 {
  "overview": {
   "train_sequences": 6500,

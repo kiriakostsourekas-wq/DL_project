@@ -20,9 +20,9 @@ import torch.nn.functional as F
 
 from ..data import N_CLASSES
 from .encoding import IGNORE, EncodedSequences, SequenceEncoder
-from .networks import CausalTransformer, GRUNet, LateFusionGRU
+from .networks import CausalTransformer, GRUNet, LateFusionGRU, LateFusionTCN
 
-ARCHS = {"gru": GRUNet, "transformer": CausalTransformer, "gru_late": LateFusionGRU}
+ARCHS = {"gru": GRUNet, "transformer": CausalTransformer, "gru_late": LateFusionGRU, "tcn_late": LateFusionTCN}
 
 
 def default_device() -> torch.device:
@@ -86,7 +86,9 @@ class SequenceModel:
             early = np.arange(train.target.shape[1])[None, :] < self.min_index
             train.target = np.where(early, IGNORE, train.target)
 
-        extra = {"n_late": self.encoder_.n_late} if self.arch == "gru_late" else {}
+        extra = {"n_late": self.encoder_.n_late} if self.arch in ("gru_late", "tcn_late") else {}
+        self.aux_ = int(self.net_kwargs.get("aux", 0))
+        self.aux_weight_ = 0.3
         self.net_ = ARCHS[self.arch](n_cont=self.encoder_.n_cont, **extra, **self.net_kwargs).to(self.device)
         opt = torch.optim.AdamW(self.net_.parameters(), lr=self.lr, weight_decay=self.weight_decay)
         steps_per_epoch = math.ceil(len(train) / self.batch_size)
@@ -105,7 +107,14 @@ class SequenceModel:
             for b in range(steps_per_epoch):
                 batch = train.subset(order[b * self.batch_size:(b + 1) * self.batch_size])
                 logits, target = self._forward(batch)
-                loss = F.cross_entropy(logits.reshape(-1, N_CLASSES), target.reshape(-1), ignore_index=IGNORE)
+                loss = F.cross_entropy(logits[..., :N_CLASSES].reshape(-1, N_CLASSES), target.reshape(-1), ignore_index=IGNORE)
+                for k in range(1, self.aux_ + 1):
+                    # auxiliary head k predicts the event k steps further ahead (training signal only; never used to predict)
+                    shifted = torch.full_like(target, IGNORE)
+                    shifted[:, :-k] = target[:, k:]
+                    loss = loss + self.aux_weight_ * F.cross_entropy(
+                        logits[..., k * N_CLASSES:(k + 1) * N_CLASSES].reshape(-1, N_CLASSES), shifted.reshape(-1),
+                        ignore_index=IGNORE)
                 opt.zero_grad(set_to_none=True)
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(self.net_.parameters(), 1.0)
@@ -145,7 +154,7 @@ class SequenceModel:
         for b in range(0, len(enc), self.batch_size * 2):
             idx = order[b:b + self.batch_size * 2]
             logits, _ = self._forward(enc.subset(idx))
-            p = torch.softmax(logits.float(), dim=-1).cpu().numpy()
+            p = torch.softmax(logits[..., :N_CLASSES].float(), dim=-1).cpu().numpy()
             out[idx, : p.shape[1]] = p
         return out
 

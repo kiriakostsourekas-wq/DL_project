@@ -31,10 +31,10 @@ class TokenEmbedding(nn.Module):
 
 
 class Head(nn.Module):
-    def __init__(self, d_model: int, dropout: float):
+    def __init__(self, d_model: int, dropout: float, n_out: int = N_CLASSES):
         super().__init__()
         self.net = nn.Sequential(nn.LayerNorm(d_model), nn.Linear(d_model, d_model), nn.GELU(),
-                                 nn.Dropout(dropout), nn.Linear(d_model, N_CLASSES))
+                                 nn.Dropout(dropout), nn.Linear(d_model, n_out))
 
     def forward(self, h):
         return self.net(h)
@@ -92,9 +92,10 @@ class LateFusionGRU(nn.Module):
     """
 
     def __init__(self, n_cont: int, n_late: int, d_model: int = 128, n_layers: int = 2, dropout: float = 0.2,
-                 d_late: int = 64, cell: str = "gru"):
+                 d_late: int = 64, cell: str = "gru", aux: int = 0):
         super().__init__()
         self.n_late = n_late
+        self.aux = aux
         n_tok = n_cont - n_late
         self.embed = TokenEmbedding(n_tok, d_model, dropout=dropout)
         rnn = {"gru": nn.GRU, "lstm": nn.LSTM}[cell]
@@ -102,9 +103,51 @@ class LateFusionGRU(nn.Module):
                        dropout=dropout if n_layers > 1 else 0.0)
         self.late = nn.Sequential(nn.Linear(n_late, d_late), nn.GELU(), nn.Dropout(dropout))
         self.fuse = nn.Linear(d_model + d_late, d_model)
-        self.head = Head(d_model, dropout)
+        self.head = Head(d_model, dropout, N_CLASSES * (1 + aux))
 
     def forward(self, event, severity, cont):
         tok, late = cont[..., : cont.shape[-1] - self.n_late], cont[..., cont.shape[-1] - self.n_late:]
         h, _ = self.rnn(self.embed(event, severity, tok))
+        return self.head(self.fuse(torch.cat([h, self.late(late)], dim=-1)))
+
+
+class _CausalBlock(nn.Module):
+    """Residual block: causal dilated conv (left padding only) -> GELU -> 1x1 conv, with LayerNorm over channels.
+    Output at t depends on inputs t, t-d, t-2d, ... only; no batch statistics."""
+
+    def __init__(self, d: int, kernel: int, dilation: int, dropout: float):
+        super().__init__()
+        self.pad = (kernel - 1) * dilation
+        self.norm = nn.LayerNorm(d)
+        self.conv = nn.Conv1d(d, d, kernel, dilation=dilation)
+        self.mix = nn.Conv1d(d, d, 1)
+        self.drop = nn.Dropout(dropout)
+
+    def forward(self, x):                        # x: (B, L, d)
+        h = self.norm(x).transpose(1, 2)
+        h = nn.functional.pad(h, (self.pad, 0))
+        h = self.mix(nn.functional.gelu(self.conv(h)))
+        return x + self.drop(h.transpose(1, 2))
+
+
+class LateFusionTCN(nn.Module):
+    """N03-lite: causal dilated TCN over event tokens (receptive field 1 + 2*(1+2+4+8+16+32) = 127 events with
+    kernel 3), engineered history features joined at the head as in LateFusionGRU. A feed-forward sequence model:
+    a different inductive bias from the GRU (fixed look-back window, no recurrence), for ensemble diversity."""
+
+    def __init__(self, n_cont: int, n_late: int, d_model: int = 96, dilations=(1, 2, 4, 8, 16, 32), kernel: int = 3,
+                 dropout: float = 0.2, d_late: int = 64):
+        super().__init__()
+        self.n_late = n_late
+        self.embed = TokenEmbedding(n_cont - n_late, d_model, dropout=dropout)
+        self.blocks = nn.ModuleList([_CausalBlock(d_model, kernel, d, dropout) for d in dilations])
+        self.late = nn.Sequential(nn.Linear(n_late, d_late), nn.GELU(), nn.Dropout(dropout))
+        self.fuse = nn.Linear(d_model + d_late, d_model)
+        self.head = Head(d_model, dropout)
+
+    def forward(self, event, severity, cont):
+        tok, late = cont[..., : cont.shape[-1] - self.n_late], cont[..., cont.shape[-1] - self.n_late:]
+        h = self.embed(event, severity, tok)
+        for blk in self.blocks:
+            h = blk(h)
         return self.head(self.fuse(torch.cat([h, self.late(late)], dim=-1)))

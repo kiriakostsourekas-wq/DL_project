@@ -29,3 +29,20 @@ report/*.out
 
 # local editor / preview config
 .claude/
+
+# ---- round 2 (OOF arrays, blends, model weights, local runs: never commit)
+round2_runs/
+*.npz
+*.npy
+*.pt
+*.pth
+*.ckpt
+*.pkl
+*.parquet
+*.tgz
+*.tar
+*.tar.gz
+*.zip
+.venv*/
+/env/
+/logs/

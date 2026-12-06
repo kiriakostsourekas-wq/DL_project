@@ -20,9 +20,11 @@ import torch.nn.functional as F
 
 from ..data import N_CLASSES
 from .encoding import IGNORE, EncodedSequences, SequenceEncoder
-from .networks import CausalTransformer, GRUNet, LateFusionGRU, LateFusionTCN
+from .networks import (CausalTransformer, GRUNet, HierLateFusionGRU, LateFusionGRU, LateFusionTCN,
+                       LateFusionTransformer)
 
-ARCHS = {"gru": GRUNet, "transformer": CausalTransformer, "gru_late": LateFusionGRU, "tcn_late": LateFusionTCN}
+ARCHS = {"gru": GRUNet, "transformer": CausalTransformer, "gru_late": LateFusionGRU, "tcn_late": LateFusionTCN,
+         "tf_late": LateFusionTransformer, "hier_late": HierLateFusionGRU}
 
 
 def default_device() -> torch.device:
@@ -86,7 +88,7 @@ class SequenceModel:
             early = np.arange(train.target.shape[1])[None, :] < self.min_index
             train.target = np.where(early, IGNORE, train.target)
 
-        extra = {"n_late": self.encoder_.n_late} if self.arch in ("gru_late", "tcn_late") else {}
+        extra = {"n_late": self.encoder_.n_late} if self.arch in ("gru_late", "tcn_late", "tf_late", "hier_late") else {}
         self.aux_ = int(self.net_kwargs.get("aux", 0))
         self.aux_weight_ = 0.3
         self.net_ = ARCHS[self.arch](n_cont=self.encoder_.n_cont, **extra, **self.net_kwargs).to(self.device)

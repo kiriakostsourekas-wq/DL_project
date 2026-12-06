@@ -19,7 +19,7 @@ from eventflow import data as D  # noqa: E402
 from eventflow.experiments import cross_validate  # noqa: E402
 from eventflow.registry import ALL, build_model, family as registry_family  # noqa: E402
 
-RUNS = Path(os.environ.get("EVENTFLOW_RUNS", "/workspace/eventflow-runs"))
+RUNS = Path(os.environ.get("EVENTFLOW_RUNS", Path(__file__).resolve().parents[1] / "round2_runs"))
 
 
 def test_last_rows(test: pd.DataFrame):

@@ -11,7 +11,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from eventflow import blending as B  # noqa: E402
 
-RUNS = Path(os.environ.get("EVENTFLOW_RUNS", "/workspace/eventflow-runs"))
+RUNS = Path(os.environ.get("EVENTFLOW_RUNS", Path(__file__).resolve().parents[1] / "round2_runs"))
 
 
 def load(ids):

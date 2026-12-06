@@ -1,0 +1,12 @@
+fold       G08   G08-s1      F01      T05      W03      F03   F01-s1
+   0    1.4296   1.4311   1.4264   1.4590   1.4584   1.4312   1.4276
+   1    1.4324   1.4326   1.4295   1.4596   1.4591   1.4296   1.4301
+   2    1.4368   1.4359   1.4307   1.4640   1.4622   1.4308   1.4334
+   3    1.4348   1.4357   1.4307   1.4623   1.4617   1.4295   1.4337
+   4    1.4311   1.4301   1.4243   1.4567   1.4558      nan      nan
+F03 - G08 on folds [0, 1, 2, 3]: mean -0.0031  per-fold [np.float32(0.0016), np.float32(-0.0028), np.float32(-0.0059), np.float32(-0.0054)]
+F03 - F01 on folds [0, 1, 2, 3]: mean +0.0009  per-fold [np.float32(0.0047), np.float32(1e-04), np.float32(1e-04), np.float32(-0.0012)]
+F03 - G08-s1 on folds [0, 1, 2, 3]: mean -0.0036  per-fold [np.float32(1e-04), np.float32(-0.003), np.float32(-0.0051), np.float32(-0.0063)]
+F01-s1 - G08 on folds [0, 1, 2, 3]: mean -0.0022  per-fold [np.float32(-0.002), np.float32(-0.0023), np.float32(-0.0033), np.float32(-0.0011)]
+F01-s1 - F01 on folds [0, 1, 2, 3]: mean +0.0019  per-fold [np.float32(0.0011), np.float32(0.0006), np.float32(0.0027), np.float32(0.0031)]
+F01-s1 - G08-s1 on folds [0, 1, 2, 3]: mean -0.0026  per-fold [np.float32(-0.0035), np.float32(-0.0025), np.float32(-0.0025), np.float32(-0.002)]

@@ -1,0 +1,5 @@
+Round 2 test scoring #1 at 2026-12-05 22:05 Gulf time (UTC+4). Candidate frozen beforehand on CV: stack (LR C=0.05) of G08+F01+T05+T07, nested CV 1.4193. Also scored G08 alone as a pipeline sanity check (already test-scored in round 1).
+{"FINAL stack G08+F01+T05+T07": [1.4495365376996046, 900], "sanity G08 (round1 member)": [1.4605703558809289, 900]}
+
+Round 2 test scoring #2 at 2026-12-06 19:53 Gulf time (UTC+4), approved by Iskhak. Candidate frozen beforehand on CV: S2 stack (LR C=0.05, pre-registered member list), nested CV 1.4100 +/- 0.0023. G08 re-scored as pipeline sanity check.
+{"FINAL S2 stack (G08xK,F01xK,F03xK,N04xK,N05,R09,W03,T05,T07)": [1.4322439432144165, 900], "sanity G08 (round1 member)": [1.4605703353881836, 900]}

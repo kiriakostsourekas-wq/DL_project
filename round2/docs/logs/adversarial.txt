@@ -1,0 +1,2 @@
+adversarial AUC (train one-cut vs test last row), dropped [] : 0.5944
+adversarial AUC (train one-cut vs test last row), dropped ['event_index', 'timestamp'] : 0.5046

@@ -1,0 +1,20 @@
+N04N05 ['N04', 'N05'] CV 1.4316 ± 0.0025
+  member G08x2: 1.4278
+  member F01F03: 1.4208
+  member R09: 1.4692
+  member W03: 1.4595
+  member T05: 1.4603
+  member T07: 1.5307
+  member N04: 1.4370
+  member N05: 1.4456
+G08x2+F01F03+R09+W03+T05+T07+N04+N05|geo: nested CV 1.4138 ± 0.0024  w={'G08x2': 0.122, 'F01F03': 0.465, 'R09': 0.0, 'W03': 0.053, 'T05': 0.043, 'T07': 0.0, 'N04': 0.215, 'N05': 0.107}
+G08x2+F01F03+R09+W03+T05+T07+N04+N05|stack: nested CV 1.4119 ± 0.0023  w=None
+  member G08x2: 1.4278
+  member F01F03: 1.4208
+  member R09: 1.4692
+  member W03: 1.4595
+  member T05: 1.4603
+  member T07: 1.5307
+  member N04N05: 1.4316
+G08x2+F01F03+R09+W03+T05+T07+N04N05|geo: nested CV 1.4139 ± 0.0024  w={'G08x2': 0.122, 'F01F03': 0.468, 'R09': 0.0, 'W03': 0.053, 'T05': 0.043, 'T07': 0.0, 'N04N05': 0.32}
+G08x2+F01F03+R09+W03+T05+T07+N04N05|stack: nested CV 1.4119 ± 0.0023  w=None

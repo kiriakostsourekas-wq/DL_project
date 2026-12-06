@@ -1,0 +1,9 @@
+  member G08x2: 1.4278
+  member F01F03: 1.4208
+  member R09: 1.4692
+  member W03: 1.4595
+  member T05: 1.4603
+  member T07: 1.5307
+  member N05: 1.4456
+G08x2+F01F03+R09+W03+T05+T07+N05|geo: nested CV 1.4151 ± 0.0024  w={'G08x2': 0.139, 'F01F03': 0.517, 'R09': 0.0, 'W03': 0.067, 'T05': 0.057, 'T07': 0.0, 'N05': 0.227}
+G08x2+F01F03+R09+W03+T05+T07+N05|stack: nested CV 1.4135 ± 0.0023  w=None

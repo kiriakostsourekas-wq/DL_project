@@ -1,0 +1,3 @@
+group,n,ensemble,gru,transformer,boosted_trees,logistic_regression,gain_vs_gru,gain_ci_low,gain_ci_high,ensemble_better_fraction
+all active members agree,709,1.31607511,1.32637932,1.34220928,1.33717839,1.37934692,0.01030420,0.00202093,0.01886055,0.43300423
+active members disagree,191,1.95627103,1.98119116,2.07020729,1.97280925,2.08721436,0.02492012,0.00074618,0.05271652,0.51308901

@@ -1,0 +1,6 @@
+model,worst_1pct_loss_share,worst_5pct_loss_share,n_true_probability_below_1pct,loss_share_true_probability_below_1pct
+ensemble,0.04113795,0.16812842,27,0.10890489
+gru,0.04289233,0.17029826,26,0.10713699
+transformer,0.04366054,0.17481194,33,0.13535362
+boosted_trees,0.03998160,0.16938963,30,0.12034628
+logistic_regression,0.03727264,0.15505574,23,0.08648266

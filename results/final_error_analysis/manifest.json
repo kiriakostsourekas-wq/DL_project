@@ -1,0 +1,25 @@
+{
+  "evaluation": "frozen final test predictions; post-selection descriptive analysis",
+  "n_systems": 900,
+  "bootstrap_draws": 5000,
+  "seed": 2210,
+  "numpy": "2.5.3",
+  "pandas": "3.1.0",
+  "inputs_sha256": {
+    "final_selection.json": "e157044954455e38bda8709eebd32aa1c8e053c58abc6a7a76a8dec10ae84649",
+    "final_results.csv": "393f0af8bdb88e6d252b7dc8948542fd365f8031ab472604ed0abb12d9c59ce7",
+    "experiment_log.csv": "b01a932fc9c99b0e00ceea1e3f6b3d8a74847d59c3944e14331b56479eb641ba",
+    "test_ensemble.csv": "360088a089dea4636be46d7985ddd4776dd5b34a148a475162dd0b6202d0fcbc",
+    "test_gru.csv": "1b11a0ed14f0f1b5fd3118dcd69c1841a7653cdebfbe559699f61d5322cc11b8",
+    "test_transformer.csv": "11fa3a8e3e3308a322a269ca72b91a59c20d4a41ebe2fe78479c19c38801c2b6",
+    "test_boosted_trees.csv": "96ebc32857956c2f87ea4bd20ff6d9401359adf496a0dbfea87feed4d879fc4b",
+    "test_logistic_regression.csv": "15117214415a4ce5ed8bef2eed96e10721e38a559715cb7270f3ed1387ce4173",
+    "eventflow_test.csv": "5f27658692929f866c28c1aa7c127ac20283bde329cc903f0a71789ff732047a",
+    "eventflow_test_labels.csv": "72806f8686c10e98e6595089fc3858743a1b6e6acb6519e2281ae3cfaee3eb3e"
+  },
+  "analysis_source_sha256": {
+    "final_error_analysis.py": "8aa87c19dbc12d7c9f9d451aa10068ff975f2341e22803b6f44c53d391f9d915",
+    "error_analysis.py": "2603495823f6f79976fcf5eae5cc8d417b6b083c9c86bf6e4d7843ea2b8c8411",
+    "run_final_error_analysis.py": "dc490862dd959bcf8dab88ebe8aa1687a0907bcfd28aa5ae2c299e2c02bc8cd5"
+  }
+}

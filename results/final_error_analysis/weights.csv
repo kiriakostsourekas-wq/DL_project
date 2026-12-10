@@ -1,0 +1,5 @@
+,weight
+gru,0.65410000
+transformer,0.10670000
+boosted_trees,0.23920000
+logistic_regression,0.00000000

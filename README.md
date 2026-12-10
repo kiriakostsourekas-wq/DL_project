@@ -20,6 +20,7 @@ scripts/
   run_deep.py                 GRU + causal Transformer: main runs, tuning, input/context ablations
   run_generation.py           generation study: rollouts from held-out prefixes + diagnostics
   final_evaluation.py         final models: out-of-fold predictions, refit, test predictions, ensemble, test score
+  run_final_error_analysis.py final ensemble: paired test comparisons, failure cases, context and calibration
   summarize_results.py        results table + ablation figure from the experiment log
 src/eventflow/
   registry.py                 every experiment by id (B/C/T/A/D/G/R/E): one definition per reported number
@@ -47,6 +48,7 @@ results/
   final_test_record.txt       when the test labels were scored, and at which commit
   predictions/                test-set probabilities of every final model
   generation_*.csv / .md      generation-study diagnostics and example rollouts
+  final_error_analysis/       final ensemble analysis, tables, figures and input provenance
   figures/                    figures used in the report and slides
 report/                       the written report (LaTeX: main.tex, references.bib)
 ```
@@ -128,6 +130,14 @@ Error analysis of the final models, from the out-of-fold predictions that `final
 ```bash
 jupyter execute --inplace notebooks/02_error_analysis.ipynb
 ```
+
+Final ensemble error analysis uses the saved final predictions and only `eventflow_test.csv` and `eventflow_test_labels.csv`; the training CSV is not required. It compares the frozen ensemble with its members, including paired uncertainty intervals, per-class and context slices, calibration, and representative improvements and failures. It runs without training or OOF caches and writes a separate output folder; it does not change predictions, model selection or the original final scores.
+
+```bash
+python scripts/run_final_error_analysis.py
+```
+
+Read the [final ensemble analysis](results/final_error_analysis/README.md). This is a post-selection test analysis, separate from the GRU/tree validation analysis above; its findings must not be used to tune models on the test set.
 
 Each experiment script refreshes its own rows in `results/experiment_log.csv`. Approximate run times on an Apple-silicon laptop (14 CPU cores, the GPU via PyTorch MPS):
 

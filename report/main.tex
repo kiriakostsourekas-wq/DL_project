@@ -50,168 +50,192 @@
 
 \section{Task and main findings}
 
-EventFlow contains event logs from simulated industrial systems. Given the observed history of a system, we predict probabilities for 14 possible next events. The data provide 6{,}500 complete training histories (120--250 events each; about 1.20 million rows) and 900 test prefixes of 90--220 events from different systems. Each event includes a timestamp, type, severity, subsystem, operating context and 16 numerical channels. We use multiclass \LL{}, $-N^{-1}\sum_{i=1}^{N}\log p_i(y_i)$, where $p_i(y_i)$ is the probability assigned to the observed next event. Lower is better; natural logarithms give the loss in nats.
+EventFlow contains event logs from simulated industrial systems. Given a system's observed history, we predict probabilities for 14 possible next events. The data provide 6{,}500 complete training histories (120--250 events each; 1{,}203{,}963 rows) and 900 test prefixes from different systems. The observed test prefixes contain 90--220 events. We evaluate multiclass log loss, $-N^{-1}\sum_i\log p_i(y_i)$, in nats; lower is better. All models are trained from scratch on the supplied training data.
 
-The main question is how to represent the history: through engineered summaries, a recurrent state, or attention over earlier events. We compare logistic regression and boosted trees with a GRU and a causal Transformer, using the same validation folds. History counts and recency are the most useful classical features. The GRU is the strongest individual model (test loss 1.4653); averaging it with the trees and Transformer reduces loss to 1.4519. A separate event-and-time GRU generates varied continuations and captures ordering beyond a first-order Markov baseline. These findings concern this dataset and the configurations tested; all models are trained from scratch on the supplied training data.
+Our experiments ask how much history should be represented by explicit summaries, learned recurrent states, attention or temporal convolutions. Counts and recency give the largest gains among the classical feature groups. A GRU is the strongest original individual model; giving its prediction head explicit history summaries improves validation further. Temporal convolutional networks (TCNs) and seed averaging add useful predictions to a logistic stack. The completed S2 stack has recorded validation loss 1.4100 and test loss \textbf{1.4322}, compared with 1.4519 for the original X01 ensemble. A later candidate reaches 1.4090 on validation but has no recorded test score.
 
-\section{Data understanding and representation}
-\subsection{What the data suggests}
+A separate event-and-time GRU generates multiple continuations from held-out prefixes. At temperature one, its ordering and diversity diagnostics are close to real continuations. Lower temperatures produce excessive repetition. Predictive and generative findings are limited to this simulated dataset and the configurations evaluated.
 
-\textbf{Class balance and changing regimes.} At training positions matching the test cutoff range, \ev{RECOVERY} accounts for 30.7\% of next events, \ev{MAINTENANCE\_CHECK} 13.9\%, and \ev{TEMP\_WARNING} 11.6\%; some classes occur only about 1\% of the time. Predicting the most common class can therefore give reasonable accuracy while assigning poor probabilities to other events. We evaluate the full distribution with log loss.
+\subsection{Data findings that guided the design}
 
-The first roughly 60 events have a different class mix, with few recoveries and more routine checks and load changes. Later, the aggregate event mix stabilises while vibration and pressure continue to rise (Fig.~\ref{fig:eda}). Test cutoffs fall in this later period, although their observed prefixes still contain the early events. This motivates scoring validation at comparable positions and testing whether early training targets help.
+\textbf{Imbalance and early changes.} At training positions matching test cutoffs, \ev{RECOVERY} accounts for 30.7\% of targets, \ev{MAINTENANCE\_CHECK} 13.9\% and \ev{TEMP\_WARNING} 11.6\%; some classes occur about 1\% of the time. Log loss evaluates probabilities for all classes rather than rewarding only majority-class accuracy. The first roughly 60 events contain fewer recoveries and more checks and load changes. We therefore validate at test-like positions while testing whether earlier targets still help training.
 
-\textbf{Useful history extends beyond the last event.} Validation loss falls from 2.1695 for class frequencies to 1.7746 for the previous event and 1.6446 for a three-event context. Longer exact contexts perform worse, consistent with fewer examples per context. Yet individual events 20--30 steps back remain informative (Fig.~\ref{fig:eda}). Counts, recency and sequence models offer ways to retain that information without estimating a separate distribution for every long event pattern.
+\textbf{History and measurement quality.} Three-event context tables outperform a previous-event table, but longer exact contexts perform worse, consistent with sparse counts. Dependence remains at longer lags (Fig.~\ref{fig:history}), motivating both history summaries and sequence models. Approximately 1.5\% of sensor readings are missing, and about 1\% of rows contain an isolated spike. Correlated vibration/temperature probes and between-system differences motivate probe averages and features relative to each system's past.
 
-\textbf{Measurement quality.} About 1.5\% of sensor readings are missing, and roughly 1\% of rows contain an isolated spike. Vibration and temperature have correlated probes; load and power are also correlated. Between-system differences account for 20--50\% of sensor variance. These observations motivate causal imputation, probe averages and features relative to each system's history. A conditional mutual-information screen found no detectable individual signal in the four telemetry channels, ambient index or several context fields after conditioning on the current event. We checked their usefulness again through ablations rather than treating the screen as proof that they were irrelevant.
-
-\clearpage
 \begin{figure}[!htbp]
-  \centering
-  \includegraphics[width=\linewidth]{eda_nonstationarity.png}\\[0.3em]
-  \includegraphics[width=\linewidth]{eda_history_information.png}
-  \caption{Training-data evidence for the representation choices. Top: event frequencies change early in each history; some sensor means continue to drift. The shaded region marks test-like cutoff positions. Bottom: exact-context counting performs best with three events, while mutual information with earlier events decays more gradually.}
-  \label{fig:eda}
+\centering
+\includegraphics[width=0.94\linewidth]{eda_history_information.png}
+\caption{History information in training data: three-event counting works best among the tested exact contexts, while dependence with individual earlier events extends further back. Neither panel establishes which representation will work best; validation experiments test that choice.}
+\label{fig:history}
 \end{figure}
 
-\FloatBarrier
-\subsection{Preprocessing and features}
-
-A prediction after event $t$ uses only events $0,\ldots,t$ of that system. Training-split statistics determine scaling, imputation and spike thresholds. Readings beyond six scaled median absolute deviations from the median (scale factor 1.4826) are marked missing, then filled from the latest valid within-system reading or the training median. We retain cleaned sensors and add the average of each vibration and temperature probe pair.
-
-Classical features summarise recent event mix, recency, timing and sensor trends (Table~\ref{tab:features}). Counts and time-since features distinguish isolated fault observations from repeated faults; running sensor averages capture changes that current readings may miss.
-
-\textbf{Deep-model inputs.} Event-type and severity embeddings are concatenated with projected numerical inputs: 11 cleaned sensors, two probe averages, log time gap and event index. A learned projection produces a 128-dimensional token. Both architectures receive these per-event inputs without engineered history summaries, and predict the next event at every labelled position.
-
 \clearpage
+\section{Representation and validation}
+\subsection{Causal preprocessing and feature engineering}
+
+A prediction after event $t$ uses only events $0,\ldots,t$ from that system. Preprocessing statistics are fitted within the training split. Readings beyond six scaled median absolute deviations from the median (scale factor 1.4826) are marked missing, then filled from the latest valid within-system reading or the training median. We retain 11 cleaned sensors and add averages of paired vibration and temperature probes.
+
+Classical models receive the feature groups in Table~\ref{tab:features}. Counts describe recent event mix; recency distinguishes a recurring fault from one not seen recently. Timing and trends describe the pace and direction of change. These are hypotheses about useful representations, tested through ablations.
+
 \begin{table}[!htbp]
-  \centering\small
-  \begin{tabularx}{\linewidth}{@{}l X r@{}}
-    \toprule
-    Feature group & Representation & Loss change \\
-    \midrule
-    History counts & Counts of each type over 5, 20 and 50 events & $+0.0272\pm0.0010$ \\
-    Event recency & Log events since each type last occurred & $+0.0179\pm0.0006$ \\
-    Timing & Recent log gaps, counts in time windows, time since each type & $+0.0099\pm0.0004$ \\
-    Sensor trends & 5/20-event means and 5-event changes of eight sensor signals & $+0.0053\pm0.0010$ \\
-    Current readings & Cleaned sensors and two probe averages & $+0.0008\pm0.0007$ \\
-    Current event & Event type and severity & $+0.0003\pm0.0006$ \\
-    Event lags & Three previous event types & $-0.0002\pm0.0006$ \\
-    System centring & Reading minus its running within-system mean & $-0.0004\pm0.0006$ \\
-    Position & Event index and timestamp & $+0.0003\pm0.0008$ \\
-    \midrule
-    Context (added) & Device family, firmware, operator group, shift & $+0.0002\pm0.0007$ \\
-    Telemetry (added) & Four telemetry channels and ambient index & $+0.0005\pm0.0005$ \\
-    \bottomrule
-  \end{tabularx}
-  \caption{Classical feature ablations against tree reference C02 (validation loss 1.4744). Entries are mean $\pm$ sample standard deviation of the five paired fold differences. Positive means worse. Each row changes one group; the last two add a group. Fold spread is descriptive, not a confidence interval.}
-  \label{tab:features}
+\centering\small
+\begin{tabularx}{\linewidth}{@{}l X r@{}}
+\toprule
+Feature group & Representation & Loss change \\
+\midrule
+History counts & Type counts over 5, 20 and 50 events & $+0.0272\pm0.0010$ \\
+Event recency & Log events since each type last occurred & $+0.0179\pm0.0006$ \\
+Timing & Recent log gaps, time-window counts, time since each type & $+0.0099\pm0.0004$ \\
+Sensor trends & 5/20-event means and 5-event changes & $+0.0053\pm0.0010$ \\
+Current readings & Cleaned sensors and two probe averages & $+0.0008\pm0.0007$ \\
+Current event & Event type and severity & $+0.0003\pm0.0006$ \\
+Event lags & Three previous event types & $-0.0002\pm0.0006$ \\
+System centring & Reading minus running within-system mean & $-0.0004\pm0.0006$ \\
+Position & Event index and timestamp & $+0.0003\pm0.0008$ \\
+Context (added) & Device family, firmware, operator, shift & $+0.0002\pm0.0007$ \\
+Telemetry (added) & Four telemetry channels and ambient index & $+0.0005\pm0.0005$ \\
+\bottomrule
+\end{tabularx}
+\caption{One-group changes against tree reference C02 (validation loss 1.4744). The first nine rows remove a group; the last two add one. Values are mean $\pm$ sample sd of five paired fold differences. Positive means worse; fold spread is not a confidence interval.}
+\label{tab:features}
 \end{table}
 
-\textbf{What the ablations support.} Counts and recency give the largest gains, followed by timing and trends. Removing current readings, event type or lags has little effect once overlapping history features are present; this does not make those inputs intrinsically uninformative. Context and telemetry bring no improvement. Keeping spikes and replacing carry-forward with median-only imputation increase loss by just 0.0003 and 0.0005. We retain the original cleaning pipeline, while recognising that it is not a major source of the gain.
+Counts and recency have the largest effects. Small removal effects for individual inputs reflect overlapping information and do not establish that those inputs are intrinsically uninformative. Keeping spikes or using median-only imputation worsens loss by only 0.0003 and 0.0005. The original cleaning is retained, but is not a major measured source of gain. A later residual correction using ambient index gave about 0.0002 improvement in development validation; it is not part of S2.
 
-\section{Validation and model selection}
+\subsection{Whole-system validation and leakage checks}
 \label{sec:protocol}
 
-\textbf{Hold out entire systems.} Five shuffled folds of complete histories (seed 2210) keep each system in either training or validation. We score positions with 90--220 observed events: 596{,}953 predictions across the folds. Using all eligible positions reduces fold variation in n-gram checks compared with one random cutoff per system. It also weights longer histories more heavily than the final test, which has one prediction per system.
+Five shuffled folds of complete histories (seed 2210) keep each system in one fold. We score positions with 90--220 observed events: 596{,}953 predictions. This reduces variation compared with one cutoff per system, but gives longer histories more weight than the test set. Rows within a history and scores from overlapping training folds are not independent replicates.
 
-Systems have separate clocks starting near zero. Checks found no clear drift in history statistics with system ID order. For one- and three-event n-grams, rolling splits along that order differed from matched-size random splits by about 0.001 loss on average. This supports random system-level splits here, without establishing robustness to future distribution shift.
-
-\textbf{Check causality and control overfitting.} Preprocessing is fitted within the training split. Truncation checks require predictions to remain unchanged when future rows are removed, within numerical tolerance. All 51 logged individual-model runs passed. Trees and networks reserve 10\% of training systems for early stopping at test-like positions; the outer validation fold compares configurations. Final fits retain that internal hold-out. Trees then use all remaining eligible rows; logistic regression uses a 35\% sample. Ablations use paired differences on the same folds; neither correlated rows nor overlapping training folds are independent replicates.
-
-\textbf{Freeze selection before testing.} The lowest-loss recorded configurations are logistic regression T07, trees T05, GRU G08 and Transformer R09. Ensemble weights are non-negative, sum to one and minimise out-of-fold loss. Weight validation fits on four folds' predictions and scores the fifth. The underlying model fits and configuration search are not repeated inside this split, so it is not fully nested validation. We treat the ensemble validation score as a development estimate. Selection was committed before test scoring; both records are saved.
-
-The log records configurations, fold scores, seeds, leakage checks and code revisions. Across seeds (including original runs), GRU losses are 1.4329 and 1.4329; Transformer losses are 1.4692, 1.4704 and 1.4703. These few repeats support the ranking but do not measure full training variability.
+Each system has its own clock. Checks found no clear drift with system ID order; matched-size rolling versus random splits differed by about 0.001 loss on average for one- and three-event baselines. This supports random system-level splits here, without establishing robustness to future distribution shift. Truncation checks require predictions to agree when future observations are removed. The original runs and completed round-two runs record these checks. Passing sampled checks does not exclude every possible source of leakage.
 
 \clearpage
-\section{Models and tuning}
+\section{Models and training}
 
-\textbf{Logistic regression and boosted trees.} Multinomial logistic regression tests how much the engineered representation explains through linear class scores. Numerical features are standardised and categorical features one-hot encoded. Changing regularisation $C$ from 0.1 to 10 changes validation loss by less than 0.0001. This suggests that regularisation is not the main limitation in the tested range.
+\textbf{Logistic regression and boosted trees.} Multinomial logistic regression tests whether engineered summaries support linear class scores; numerical inputs are standardised and categorical inputs one-hot encoded. Changing regularisation $C$ from 0.1 to 10 changes validation loss by less than 0.0001. Histogram gradient-boosted trees~\citep{pedregosa2011scikit} learn nonlinear feature interactions, but their access to history is limited to the supplied summaries. The selected T05 uses learning rate 0.1, 31 leaves, minimum leaf size 100 and $\ell_2$ regularisation 1, with at most 1{,}000 iterations. Using all eligible training rows instead of a 35\% sample gives the largest tested tree improvement ($-0.0141$). Logistic regression retains 35\% sampling. W03 adds exponentially decayed event counts to T05; its individual gain is small (1.4603 to 1.4595).
 
-Histogram gradient-boosted trees (scikit-learn~\citep{pedregosa2011scikit}) can learn thresholds and interactions, such as a cooling-fault count combined with the current event. Their limitation is that access to history depends on the supplied summaries. Relative to C02, halving the learning rate improves loss by 0.0040; changing 31 leaves to 15 improves it by 0.0010, while 63 leaves worsens it by 0.0032. The largest improvement comes from using all training rows instead of a 35\% sample ($-0.0141$). We select that run, T05, with learning rate 0.1, 31 leaves, minimum leaf size 100 and $\ell_2$ regularisation 1. Early stopping chooses the number of boosting iterations from a maximum of 1{,}000.
+\textbf{GRU and causal Transformer.} Both original networks embed event type and severity and project continuous inputs: 11 cleaned sensors, two probe averages, log time gap and event index. A projection gives a 128-dimensional token. The GRU~\citep{cho2014gru} carries a compact state through the history, while the Transformer~\citep{vaswani2017attention} can access earlier token representations directly. The selected G08 is a two-layer GRU, width 128, dropout 0.2 and up to 50 epochs. R09 has four Transformer layers, width 128, four heads, feed-forward width 256 and dropout 0.1; it uses learning rate $3\times10^{-3}$ and up to 30 epochs. Its causal attention window spans 20 positions per layer, giving an effective token receptive field of up to 77 positions across four layers. This limits direct context; it is not a 20-event memory limit.
 
-\textbf{GRU.} A gated recurrent unit~\citep{cho2014gru} updates a fixed-size state after each event. We chose it to learn a history summary directly from the sequence, including interactions between events, sensor values and timing. The reference D01 has two layers, hidden width 128 and dropout 0.2. Reducing width to 64 raises validation loss by 0.0291; increasing it to 256 lowers loss by 0.0029. Increasing the learning rate from $10^{-3}$ to $3\times10^{-3}$ improves loss by 0.0052. The selected G08 instead retains width 128 and learning rate $10^{-3}$ and increases the maximum training budget from 30 to 50 epochs, improving loss by 0.0065.
+\textbf{Late-fusion GRUs.} Counts, recency and timing helped the trees, so F01 tests whether explicit summaries also help a recurrent model. It retains the G08 recurrent architecture and joins a projected feature vector to its state only at the prediction head. F03 adds decay counts, sensor trends, system centring, severity lags, gap flags and run length, with a 128-unit feature projection instead of 64. The feature channels use signed log transforms, and the late-fusion encoder clips standardised continuous inputs to $[-6,6]$. These variants change head capacity and preprocessing as well as input information; their gains cannot be assigned to a single feature group.
 
-Combining the wider GRU, higher learning rate and 50-epoch budget performs worse than the reference (+0.0156). Its best checkpoints occur at epochs 9--10. Because the cosine schedule also depends on the epoch budget, this result cannot identify which change caused the failure. It shows why individually helpful changes must be tested together. The GRU's fixed state is compact, but limits direct access to individual past events and requires sequential computation.
+\textbf{Causal temporal convolutions.} A TCN~\citep{bai2018tcn} processes earlier tokens with dilated convolutions rather than a recurrent state. Our N04 uses six residual blocks, width 96, kernel size three and dilations 1, 2, 4, 8, 16 and 32. Each block has one left-padded temporal convolution and one pointwise convolution. The token receptive field is $1+2(1+2+4+8+16+32)=127$ events. N05 uses width 112, kernel five and dilations through 16, giving 125 events. Both join the F01 history summaries at the head; these summaries can use history beyond the convolutional receptive field. TCNs allow parallel token processing, but have a fixed convolutional context and add training/inference cost when ensembled.
 
-\textbf{Causal Transformer.} Self-attention~\citep{vaswani2017attention} lets each event representation use earlier positions directly. Our reference D02 has four layers, width 128, four heads, feed-forward width 256, learned positional embeddings and dropout 0.1. A causal mask excludes future events. Increasing width to 256, heads to eight and feed-forward width to 512 worsens loss by 0.0064; extending training to 50 epochs gives essentially no gain. A higher learning rate improves it by 0.0077, and limiting attention to 20 positions per layer improves it by 0.0159. Combining these two changes gives the selected R09 (1.4692, compared with D02's 1.4910). Local attention helps on this dataset, although it restricts direct access to distant events.
+\textbf{Shared optimisation.} Networks use PyTorch~\citep{paszke2019pytorch}, AdamW~\citep{loshchilov2019adamw}, weight decay 0.01, batches of 64 histories, gradient clipping at norm 1, one warm-up epoch and cosine decay. GRU/TCN learning rate is $10^{-3}$; TCNs allow 40 epochs. Trees and networks reserve 10\% of training systems for early stopping at test-like positions; neural patience is four. This hold-out is retained in each fitted model. The original runs used Apple-silicon acceleration; round two used CPU and CUDA, with TF32 disabled. CPU and GPU library versions are documented separately in the repository.
 
-\textbf{Shared neural training setup.} We use PyTorch~\citep{paszke2019pytorch} with AdamW~\citep{loshchilov2019adamw}, weight decay 0.01, batches of 64 histories, gradient clipping at norm 1, a one-epoch learning-rate warm-up and cosine decay. Training minimises next-event cross-entropy at all labelled positions; early stopping uses an internal validation set with patience four. The selected GRU allows 50 epochs; the selected Transformer allows 30 and uses learning rate $3\times10^{-3}$. Runs use Apple-silicon GPU acceleration.
+\textbf{Stacking.} Following stacked generalisation~\citep{wolpert1992stacked}, S2 uses multinomial logistic regression on concatenated member log probabilities, clipped below at $10^{-7}$ and standardised before fitting. $C=0.05$ was fixed for the stack comparisons. This can learn class-specific relationships beyond a single weight per model. An out-of-fold (OOF) prediction comes from a base model trained without that system. Cross-fitting trains the combiner on four folds' OOF rows and scores the fifth. Underlying fits and configuration selection are not repeated inside that split: these are development estimates, not fully nested validation. Some fits reach the 300-iteration solver limit; the reported recipe preserves those fits without claiming full convergence.
 
 \clearpage
-\section{Results and error analysis}
-\subsection{Final predictive performance}
+\section{Controlled experiments and model combination}
 
-Table~\ref{tab:models} compares the frozen models on 900 test systems. The reproduced course baselines are close to the brief's references: uniform 2.6391, previous-event table 1.8071 and template-equivalent logistic regression 1.7520.
+Table~\ref{tab:deep} tests representation and context choices in the original networks. Removing sensors or gaps hurts the GRU by about 0.015 each. The event/severity-only variant also removes position, so it does not isolate sensors and gaps alone. Excluding early targets hurts both the GRU (+0.0045) and trees (+0.0069), supporting early supervision despite later evaluation. Early inputs remain available in that experiment.
 
 \begin{table}[!htbp]
-  \centering\small
-  \begin{tabularx}{\linewidth}{@{}Xrr@{}}
-    \toprule
-    Model (experiment ID) & Validation loss, mean $\pm$ sd & Test loss \\
-    \midrule
-    Class frequencies (B00) & $2.1695\pm0.0028$ & 2.1714 \\
-    Previous-event transition table (B01) & $1.7746\pm0.0025$ & 1.8071 \\
-    Template-equivalent logistic regression (C00) & $1.7288\pm0.0020$ & 1.7520 \\
-    Three-event context (B03) & $1.6446\pm0.0028$ & 1.6714 \\
-    \midrule
-    Logistic regression, engineered features (T07) & $1.5307\pm0.0028$ & 1.5296 \\
-    Causal Transformer (R09) & $1.4692\pm0.0030$ & 1.4967 \\
-    Gradient-boosted trees (T05) & $1.4603\pm0.0026$ & 1.4721 \\
-    GRU (G08) & $1.4329\pm0.0032$ & 1.4653 \\
-    Ensemble (X01) & $1.4265\pm0.0031$ & \textbf{1.4519} \\
-    \bottomrule
-  \end{tabularx}
-  \caption{Validation uses five whole-system folds and all eligible positions; test uses one cutoff per system. The standard deviations are the recorded fold spreads, not confidence intervals. Ensemble validation cross-fits only the weights (Section~\ref{sec:protocol}). Test results are from the saved final predictions; no model was revised using the error analysis.}
-  \label{tab:models}
+\centering\small
+\begin{tabularx}{\linewidth}{@{}Xlr@{}}
+\toprule
+Change from reference & Run & Paired loss change \\
+\midrule
+GRU: remove sensors & E01 & $+0.0149\pm0.0009$ \\
+GRU: remove gaps & E02 & $+0.0150\pm0.0006$ \\
+GRU: event type and severity only & E04 & $+0.0292\pm0.0003$ \\
+GRU: exclude targets at index $<60$ & E05 & $+0.0045\pm0.0006$ \\
+Transformer: 5-position layer window & E15 & $+0.0274\pm0.0019$ \\
+Transformer: 20-position layer window & E16 & $-0.0159\pm0.0014$ \\
+Transformer: 50-position layer window & E17 & $+0.0020\pm0.0003$ \\
+\bottomrule
+\end{tabularx}
+\caption{Mean $\pm$ sample sd of paired fold changes against D01 (GRU, 1.4394) or D02 (Transformer, 1.4910). These are controlled experiments on the references, not component removals from S2.}
+\label{tab:deep}
 \end{table}
 
-Ensemble weights are 0.6541 for the GRU, 0.2392 for trees and 0.1067 for the Transformer; logistic regression's weight rounds to zero. Test loss is 1.4519 (95\% interval [1.3676, 1.5377]). In 5{,}000 paired bootstrap samples of whole test systems, improvement over the GRU is 0.0134 [0.0049, 0.0225], over trees 0.0201 [0.0032, 0.0385], and over the Transformer 0.0448 [0.0244, 0.0658]. These intervals describe test-sample uncertainty conditional on the fitted models, not variability from retraining.
-
-\subsection{Controlled representation experiments}
-
-Table~\ref{tab:deep} complements the classical ablations with neural input and attention experiments. Removing sensors or gaps hurts the GRU by about 0.015 each. The variant retaining only event type and severity also removes position, so it does not isolate sensors and gaps alone.
+\textbf{Tuning does not combine additively.} For the GRU, width 256, learning rate $3\times10^{-3}$ and a 50-epoch budget each help when changed separately, but their combination worsens loss by 0.0156 relative to D01. The altered cosine schedule prevents assigning this failure to one factor. For the Transformer, combining a higher learning rate and 20-position attention improves D02's 1.4910 to R09's 1.4692. These outcomes motivate testing combinations rather than assuming individual gains will add.
 
 \begin{table}[!htbp]
-  \centering\small
-  \begin{tabularx}{\linewidth}{@{}Xlr@{}}
-    \toprule
-    Change from reference & Run & Paired loss change \\
-    \midrule
-    GRU: remove sensor measurements & E01 & $+0.0149\pm0.0009$ \\
-    GRU: remove time gaps & E02 & $+0.0150\pm0.0006$ \\
-    GRU: event type and severity only & E04 & $+0.0292\pm0.0003$ \\
-    GRU: exclude early targets (event index $<60$) & E05 & $+0.0045\pm0.0006$ \\
-    Transformer: 5-position window per layer & E15 & $+0.0274\pm0.0019$ \\
-    Transformer: 20-position window per layer & E16 & $-0.0159\pm0.0014$ \\
-    Transformer: 50-position window per layer & E17 & $+0.0020\pm0.0003$ \\
-    \bottomrule
-  \end{tabularx}
-  \caption{Mean $\pm$ sample sd of paired fold changes from D01 (GRU, 1.4394) or D02 (Transformer, 1.4910). Positive means worse. These isolate choices in the reference architectures; they are not ablations of the final weighted ensemble.}
-  \label{tab:deep}
+\centering\small
+\begin{tabularx}{\linewidth}{@{}Xrr@{}}
+\toprule
+Round-two comparison & Before & After \\
+\midrule
+G08 to late-fusion F01 (initial runs) & 1.4329 & 1.4283 \\
+G08 runs separately versus their probability average & 1.4329 / 1.4331 & 1.4278 \\
+Same four members: linear blend to logistic stack & 1.4215 & 1.4193 \\
+Existing stack plus N04 and N05 & 1.4169 & 1.4119 \\
+Further seed averaging, S2 stack & 1.4119 & 1.4100 \\
+\bottomrule
+\end{tabularx}
+\caption{Recorded validation comparisons. The four members are G08, F01, T05 and T07. The TCN comparison adds N04/N05 to G08x2, F01F03, R09, W03, T05 and T07. Later rows compare larger systems and do not isolate individual architectural effects. Exact definitions and fold scores are in \file{round2/docs/EXPERIMENTS.md}.}
+\label{tab:round2}
 \end{table}
 
-Excluding early targets hurts the GRU (+0.0045) and trees (+0.0069), supporting early supervision despite later evaluation. The GRU still receives the early inputs; only their targets are removed. For attention, the intermediate window works best. Across four layers, windows of 5, 20 and 50 positions permit token receptive fields of up to 17, 77 and 197 positions: a 20-position layer window is not a 20-event memory limit.
+\textbf{What these comparisons support.} A second F01 run scores 1.4301, so the initial late-fusion gain partly reflects training variation. F03 scores 1.4290 individually, giving no clear single-run advantage over F01. Averaging seeds helps because their predicted distributions differ; adding TCNs also helps the stack despite their weaker individual scores. Wider networks and several additional architectures do not consistently improve the combined model. This supports retaining complementary predictions, while recognising the compute cost.
 
 \clearpage
-\subsection{Where the final model succeeds and fails}
+\section{Predictive results and evaluation scope}
 
-We distinguish the earlier GRU/tree validation study from the final ensemble analysis. The former contains 596{,}953 out-of-fold predictions; the latter contains one frozen prediction for each of 900 test systems. The final analysis does not fit weights, calibrate probabilities or change model selection.
+\begin{table}[!htbp]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}Xrr@{}}
+\toprule
+Model / system & Validation loss, mean $\pm$ sd & Test loss \\
+\midrule
+Previous-event table (B01) & $1.7746\pm0.0025$ & 1.8071 \\
+Template-equivalent logistic regression (C00) & $1.7288\pm0.0020$ & 1.7520 \\
+Three-event context (B03) & $1.6446\pm0.0028$ & 1.6714 \\
+Engineered logistic regression (T07) & $1.5307\pm0.0028$ & 1.5296 \\
+Original Transformer (R09) & $1.4692\pm0.0030$ & 1.4967 \\
+Original boosted trees (T05) & $1.4603\pm0.0026$ & 1.4721 \\
+Original GRU (G08) & $1.4329\pm0.0032$ & 1.4653 \\
+Original weighted ensemble (X01) & $1.4265\pm0.0031$ & 1.4519 \\
+\midrule
+Late-fusion GRU (F01) & $1.4283\pm0.0025$ & --- \\
+Late-fusion TCN (N04) & $1.4370\pm0.0025$ & --- \\
+Four-member logistic stack & $1.4193\pm0.0025$ & 1.4495 \\
+\textbf{S2: completed scored stack} & $1.4100\pm0.0023$ & \textbf{1.4322} \\
+Later candidate B & $1.4090\pm0.0023$ & not scored \\
+\bottomrule
+\end{tabularx}
+\caption{Original and round-two recorded results. Fold spreads are descriptive, not confidence intervals. Original individual-model test predictions use final refits; round-two test predictions average five fold models. Ensemble CV cross-fits only the combiner. A dash means no individual test result is reported here.}
+\label{tab:models}
+\end{table}
 
-\textbf{Validation patterns.} Figure~\ref{fig:errors} shows low GRU loss after ten recent recoveries (1.09) and higher loss after a single recent cooling fault (1.62). The GRU improves most over trees in mixed recent histories (0.034--0.042 after one to three recoveries), and only slightly after ten recoveries (0.003). These associations suggest that learned sequence representations help when recent history is less uniform; they do not identify the system's underlying physical state.
+The course checks are reproduced closely: uniform probabilities give 2.6391, the previous-event table 1.8071 and template-equivalent logistic regression 1.7520. S2 reduces recorded test loss by 0.0197 nats relative to X01 (about 1.36\%). This is an aggregate comparison of fitted systems; we do not infer statistical significance or attribute the entire gain to a single architectural change.
 
-\begin{figure}[!htbp]
-  \centering
-  \includegraphics[width=\linewidth]{err_situations.png}
-  \caption{GRU and tree validation loss grouped by the observed history. These are descriptive groups of out-of-fold predictions, not controlled interventions or final-ensemble test results. Curves use all eligible validation positions.}
-  \label{fig:errors}
-\end{figure}
+\textbf{Exactly what S2 contains.} Its nine stack inputs are averages of G08 (five runs), F01 (11), F03 (four) and N04 (ten), plus N05, R09, W03, T05 and T07. Each of the 35 base runs fits five folds. G08 includes a CPU and a CUDA run with the same default seed, so its five runs are not five distinct seed values. For test, probabilities are averaged across fold models within a run and across runs within a family; the stack is fitted on all training OOF predictions. The manifest \file{round2/s2_manifest.json} fixes this recipe. Later scripts reused some average names, so the integrated runner reconstructs S2 from the original run lists.
 
-\textbf{Ensemble gains and regressions.} Blending improves 405 test histories by an average 0.0978 nats and worsens 495 by 0.0556. Larger gains outweigh more frequent regressions. It corrects 17 GRU top-1 errors and introduces nine. Emergency stops improve by 0.134 nats on average ($n=34$); cooling activation worsens by 0.049 ($n=36$). Class comparisons are exploratory: five classes have fewer than 20 test examples. Frequent maintenance, vibration and temperature events together contribute 37.7\% of ensemble loss. High total loss can reflect frequency as well as difficulty.
+\textbf{Completed and exploratory systems.} S2 is the completed scored system with a recorded validation error analysis. Candidate B later extends the averages and adds a richer late-fusion TCN, reaching 1.4090. It has no recorded test score and its small development gain is not presented as a demonstrated test improvement. Additional proposed re-stacks were not completed. We retain those experiments in the log without inventing outcomes or incorporating untested changes into S2.
 
-\textbf{Why averaging can help or hurt.} For emergency-stop case \texttt{TE01721}, the GRU assigns the observed event 0.63\%, trees 7.95\% and the ensemble 2.49\%. Blending reduces the loss even though the most likely class remains wrong. For cooling-activation case \texttt{TE01588}, the GRU assigns 16.03\%, but trees assign 2.71\% and the Transformer 4.36\%; the ensemble falls to 11.60\%, increasing loss. The worst remaining case is a pressure warning (\texttt{TE00011}, probability 0.0963\%, loss 6.945). A rare outcome occurring does not by itself prove that its probability was misestimated.
+\textbf{Test access and reproducibility.} The project has three test-scoring sessions: the original X01 evaluation, then two round-two evaluations on 5 and 6 December. Candidates were recorded before their respective scoring, but development continued after earlier test scores were known. This is not a single untouched evaluation after all development. Labels were not used as supervised training examples. The repository supplies separate training, combining, validation-analysis and explicit test-scoring commands. Published round-two tables summarise the saved experiment records; regenerating their predictions requires the frozen training recipe or the original saved arrays.
 
-\textbf{Calibration requires separate evidence.} On test, ensemble Brier score improves from the GRU's 0.5994 to 0.5949, but top-label expected calibration error (ECE) rises from 0.0404 to 0.0455. Brier score sums squared probability errors across the 14 classes; ECE measures the binned difference between top-class confidence and accuracy, here using ten equal-width bins. Neither the Brier improvement nor this descriptive ECE difference establishes a general calibration advantage. The validation study's pooled class-probability ECE uses a different definition and is not directly comparable. Full context slices, reliability plots and case tables are in \file{results/final_error_analysis/}.
+\clearpage
+\section{Error analysis of S2}
+
+The S2 analysis uses 596{,}953 cross-fitted validation predictions from 6{,}500 training systems. These are the same development folds used for comparison, not a new independent hold-out. Table~\ref{tab:s2errors} is derived from the committed \file{round2/eda/r19_family_slices.csv}. It compares S2 with seed-averaged model families. Each row is a descriptive group, and groups overlap.
+
+\begin{table}[!htbp]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}Xrrrr@{}}
+\toprule
+Group & Rows (\%) & S2 & F01 average & N04 average \\
+\midrule
+All scored positions & 100.0 & 1.4100 & 1.4191 & 1.4249 \\
+Current run has one event & 59.9 & 1.6141 & 1.6241 & 1.6313 \\
+Current run has at least four events & 18.1 & 0.9071 & 0.9138 & 0.9155 \\
+Target seen in previous 20 events & 83.0 & 1.1348 & 1.1439 & 1.1453 \\
+Target absent from previous 20 events & 17.0 & 2.7551 & 2.7641 & 2.7918 \\
+Longest preceding-gap group & 10.0 & 1.4650 & 1.4745 & 1.4835 \\
+\bottomrule
+\end{tabularx}
+\caption{Mean log loss within each group. The 20-event window includes the current event. Target-seen/absent groups are retrospective, using the next event that occurred; the other conditions are observable at prediction time. The gap group uses the historical log-gap cutoff 0.822. No independent-row significance test is applied.}
+\label{tab:s2errors}
+\end{table}
+
+\textbf{Transitions remain difficult.} Predictions after a one-event run cost substantially more than predictions during runs of at least four identical events. S2 improves over the displayed families in both cases, but does not eliminate the difference. Targets absent from the recent 20-event history occur in 17.0\% of scored rows and contribute about 33.2\% of total S2 loss. Their mean loss is 2.755, compared with 1.135 for recently observed targets. This identifies a costly class of outcomes for further investigation; it does not prove that they were impossible to predict. The target-absence condition cannot be used as an inference-time rule because the next event is then unknown.
+
+\textbf{Class frequency and difficulty differ.} The archived class analysis records recovery loss near 0.43, while rare control alerts, routine checks and pressure warnings have mean losses of about 4.36, 3.84 and 3.81. By total contribution, maintenance checks (15.4\%), temperature warnings (11.9\%) and vibration warnings (11.9\%) dominate together. A rare class can be difficult without contributing the most aggregate loss. The recorded top-1 analysis predicts routine checks and control alerts zero times as the most likely class; this does not imply that their assigned probabilities are zero. It suggests that top-1 decisions alone hide important behaviour in a probabilistic model.
+
+\textbf{Calibration evidence is limited.} Mean predicted class frequencies closely match observed frequencies in the S2 validation analysis. Fitting a global temperature and class biases gives an in-sample loss gain of about 0.00001; the tested slice-specific fits give at most 0.00014. Those diagnostics offer little evidence for these particular corrections. Marginal agreement and small fitted gains do not establish calibration for every prefix, nor an irreducible error floor. Later residual-feature screens share the development predictions and should be interpreted as exploratory.
+
+\textbf{Keep the two error studies separate.} The repository also retains the original X01 analysis of 900 test systems, with paired bootstrap intervals, case histories and reliability plots. Those findings concern X01 and cannot be transferred to S2. S2's test advantage above is the recorded aggregate difference; we do not substitute X01's intervals, example probabilities or calibration scores for S2's. The new S2 analysis command can regenerate class, context, reliability and largest-loss tables from its saved validation predictions without changing the model or reading test labels.
 
 \clearpage
 \section{Generative event-sequence study}
@@ -281,11 +305,11 @@ Each distributional diagnostic compares one generated continuation per prefix wi
 
 \section{Conclusions and limitations}
 
-The strongest improvement comes from using event history. Counts and recency make classical models competitive, and the GRU gains further by learning from events, sensors and gaps together. Averaging complementary models gives the lowest recorded test loss, but helps some histories at the expense of others. Generation results similarly require several views: matching event counts is easy, while ordering and diversity reveal differences between sampling methods.
+Explicit history summaries substantially improve classical models. Supplying related summaries to a recurrent prediction head gives a further validation gain, and combining recurrent and convolutional predictions improves the stack. Seed averaging contributes separately, at the cost of many fits. S2 reaches a recorded test loss of 1.4322; the experiments support these design choices without isolating every source of the total improvement. Its largest remaining validation losses occur during transitions and when the next event is absent from recent history.
 
-The main limits are one simulated dataset, few repeated training seeds, and a validation procedure that reuses folds for configuration selection. Ensemble validation is not fully nested, so the held-out test comparison carries more weight. The 900 test histories also leave rare-class findings uncertain. Generation was evaluated with one fitted model and a 30-event horizon. Any further model or calibration choices should be tested using training-data validation rather than these test-label diagnostics.
+The main limits are one simulated dataset, repeated use of development folds, combiner validation that is not fully nested, some unconverged stack fits, and further development after earlier test scores were known. Rare-class test conclusions are limited by 900 histories. Generation uses one fitted model and a 30-event horizon; its timing diagnostics are less informative than its ordering results because all generators sample empirical gaps. Further model or calibration choices require training-data validation, not optimisation against the provided test labels.
 
-\textbf{AI assistance.} Repository commits record Claude assistance during development. OpenAI Codex assisted with review, final-model error analysis, report editing and presentation preparation.
+\textbf{AI assistance.} Repository commits record Claude assistance during development; Iskhak's handoff records automated assistance for round two. OpenAI Codex assisted with integration checks, error-analysis tooling, report editing and presentation preparation.
 
 \FloatBarrier
 \clearpage

@@ -65,15 +65,8 @@ _STRING_COLS = ["sequence_id", "event_type", "subsystem", "operator_group", "dev
 
 
 def data_dir() -> Path:
-    """Folder holding the three CSVs: $EVENTFLOW_DATA_DIR, else <repo>/data."""
-    path = Path(os.environ.get("EVENTFLOW_DATA_DIR", REPO_ROOT / "data"))
-    missing = [f for f in (TRAIN_FILE, TEST_FILE, TEST_LABELS_FILE) if not (path / f).exists()]
-    if missing:
-        raise FileNotFoundError(
-            f"Missing {missing} in {path}. Put the EventFlow CSVs in <repo>/data/ "
-            "or set EVENTFLOW_DATA_DIR."
-        )
-    return path
+    """Configured CSV folder. Each loader checks only the file it actually reads."""
+    return Path(os.environ.get("EVENTFLOW_DATA_DIR", REPO_ROOT / "data"))
 
 
 def _read_events(path: Path) -> pd.DataFrame:
@@ -93,6 +86,8 @@ def _cached(name: str, loader) -> pd.DataFrame:
     """Read a CSV once and keep a pickle next to the data for fast reloads."""
     cache = data_dir() / "cache" / f"{name}.pkl"
     source = data_dir() / f"{name}.csv"
+    if not source.is_file():
+        raise FileNotFoundError(f"Missing {source}. Put the CSV in data/ or set EVENTFLOW_DATA_DIR.")
     if cache.exists() and cache.stat().st_mtime >= source.stat().st_mtime:
         return pd.read_pickle(cache)
     df = loader(source)
@@ -113,6 +108,8 @@ def load_test() -> pd.DataFrame:
 
 def load_test_labels() -> pd.DataFrame:
     """True next event per test sequence. Final evaluation only: never train on these."""
+    if not (data_dir() / TEST_LABELS_FILE).exists():
+        raise FileNotFoundError(f"{TEST_LABELS_FILE} not in {data_dir()} (final evaluation only)")
     labels = pd.read_csv(data_dir() / TEST_LABELS_FILE, dtype="string")
     labels["next_event_id"] = labels["next_event"].map(EVENT_TO_ID).astype("int8")
     return labels

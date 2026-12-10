@@ -45,11 +45,15 @@ class EncodedSequences:
 
 class SequenceEncoder:
     def __init__(self, use_measurements: bool = True, use_gaps: bool = True, use_position: bool = True,
-                 feature_kwargs: dict | None = None):
+                 feature_kwargs: dict | None = None, late_groups=None):
         self.use_measurements = use_measurements
         self.use_gaps = use_gaps
         self.use_position = use_position
         self.feature_kwargs = feature_kwargs or {}
+        # F01 late fusion: engineered history features appended AFTER the token channels in `cont`;
+        # the late-fusion network routes them to the head only (never into the recurrence).
+        self.late_groups = list(late_groups or [])
+        self.n_late = 0
 
     def _groups(self) -> list[str]:
         groups = ["event"]
@@ -59,6 +63,9 @@ class SequenceEncoder:
             groups.append("timing")
         if self.use_position:
             groups.append("position")
+        for g in self.late_groups:
+            if g not in groups:
+                groups.append(g)
         return groups
 
     def _continuous(self, X: pd.DataFrame) -> np.ndarray:
@@ -69,25 +76,37 @@ class SequenceEncoder:
             cols.append("log_gap_prev")
         if self.use_position:
             cols.append("event_index")
-        if not cols:
-            return np.zeros((len(X), 1), dtype=np.float32)
-        return X[cols].to_numpy(dtype=np.float64)
+        base = X[cols].to_numpy(dtype=np.float64) if cols else np.zeros((len(X), 1), dtype=np.float64)
+        if self.late_groups:
+            late = X[self.late_cols_].to_numpy(dtype=np.float64)
+            # counts are heavy-tailed: signed log1p keeps the standardised values well scaled
+            late = np.sign(late) * np.log1p(np.abs(late))
+            return np.concatenate([base, late], axis=1)
+        return base
 
     @property
     def n_cont(self) -> int:
         n = len(MEASUREMENT_COLS) * self.use_measurements + self.use_gaps + self.use_position
-        return max(n, 1)
+        return max(n, 1) + self.n_late
 
     def fit(self, df: pd.DataFrame) -> "SequenceEncoder":
         self.fb_ = FeatureBuilder(self._groups(), **self.feature_kwargs).fit(df)
-        C = self._continuous(self.fb_.transform(df))
+        X = self.fb_.transform(df)
+        if self.late_groups:
+            only = FeatureBuilder(self.late_groups, **self.feature_kwargs).fit(df.head(1000)).transform(df.head(1000))
+            self.late_cols_ = [c for c in only.columns if c not in ("event", "severity")]
+            self.n_late = len(self.late_cols_)
+        C = self._continuous(X)
         self.mean_ = C.mean(axis=0)
         self.std_ = C.std(axis=0) + 1e-6
         return self
 
     def transform(self, df: pd.DataFrame) -> EncodedSequences:
         X = self.fb_.transform(df)
-        cont = ((self._continuous(X) - self.mean_) / self.std_).astype(np.float32)
+        cont = (self._continuous(X) - self.mean_) / self.std_
+        if self.late_groups:
+            cont = np.clip(cont, -6, 6)
+        cont = cont.astype(np.float32)
         seq = df["sequence_id"].to_numpy()
         starts = np.flatnonzero(np.r_[True, seq[1:] != seq[:-1]])
         lengths = np.diff(np.r_[starts, len(df)])

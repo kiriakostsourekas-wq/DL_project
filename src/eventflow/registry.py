@@ -109,6 +109,73 @@ DEEP = {
             {**TRF, "lr": 3e-3, "net_kwargs": {"context": 20}}),
 }
 
+# --------------------------------------------------------- round 2 (CPU box run)
+LATE = ["history_counts", "history_since", "timing"]
+CLASSICAL.update({
+    "W03": ("gradient-boosted trees", "T05 plus exponential decay counts (half-life 5, 20 events; 10 time units)",
+            {**HGB, "groups": DEFAULT_GROUPS + ["decay"], "row_subsample": 1.0}),
+})
+DEEP.update({
+    "F01": ("late-fusion GRU", "G08 with counts, recency and timing features joined only at the head",
+            {"arch": "gru_late", "max_epochs": 50, "encoder_kwargs": {"late_groups": LATE}}),
+    "F02": ("late-fusion GRU", "F01 plus decay counts at the head",
+            {"arch": "gru_late", "max_epochs": 50, "encoder_kwargs": {"late_groups": LATE + ["decay"]}}),
+    # round 2b (5 Dec evening)
+    "F03": ("late-fusion GRU", "F01 with a richer head: + decay, trends, system_norm, severity_lags, gap_flags, run_length; d_late 128",
+            {"arch": "gru_late", "max_epochs": 50, "net_kwargs": {"d_late": 128},
+             "encoder_kwargs": {"late_groups": LATE + ["decay", "trends", "system_norm", "severity_lags",
+                                                       "gap_flags", "run_length"]}}),
+    "F04": ("late-fusion GRU", "F01 trained longer: 80 epochs (cosine schedule stretched), patience 6 (G08/F01 best epochs sat near the 50-epoch cap)",
+            {"arch": "gru_late", "max_epochs": 80, "patience": 6, "encoder_kwargs": {"late_groups": LATE}}),
+    "F05": ("late-fusion GRU", "F01 + auxiliary heads predicting the events 2 and 3 steps ahead (loss weight 0.3 each; training signal only)",
+            {"arch": "gru_late", "max_epochs": 50, "net_kwargs": {"aux": 2}, "encoder_kwargs": {"late_groups": LATE}}),
+    "N04": ("late-fusion TCN", "causal dilated TCN (6 blocks, k=3, d=96, receptive field 127) + late-fusion head",
+            {"arch": "tcn_late", "max_epochs": 40, "encoder_kwargs": {"late_groups": LATE}}),
+    "N05": ("late-fusion TCN", "N04 with kernel 5, dilations 1-16 (receptive field 125), d=112",
+            {"arch": "tcn_late", "max_epochs": 40,
+             "net_kwargs": {"kernel": 5, "dilations": (1, 2, 4, 8, 16), "d_model": 112},
+             "encoder_kwargs": {"late_groups": LATE}}),
+    "N06": ("late-fusion TCN", "N04 with a 7th block (dilation 64): receptive field 255 = the whole prefix",
+            {"arch": "tcn_late", "max_epochs": 40,
+             "net_kwargs": {"dilations": (1, 2, 4, 8, 16, 32, 64)},
+             "encoder_kwargs": {"late_groups": LATE}}),
+    "L02": ("late-fusion LSTM", "F01 with an LSTM instead of a GRU (architecture diversity)",
+            {"arch": "gru_late", "max_epochs": 50, "net_kwargs": {"cell": "lstm"},
+             "encoder_kwargs": {"late_groups": LATE}}),
+})
+
+# ---- round 2c (6 Dec evening, GPU): new kinds of member
+F03_LATE = LATE + ["decay", "trends", "system_norm", "severity_lags", "gap_flags", "run_length"]
+DEEP.update({
+    "NF3": ("late-fusion TCN", "N04 TCN trunk with F03's rich late-fusion head (d_late 128, F03 feature groups)",
+            {"arch": "tcn_late", "max_epochs": 40, "net_kwargs": {"d_late": 128}, "encoder_kwargs": {"late_groups": F03_LATE}}),
+    "RF": ("late-fusion Transformer", "R09 causal Transformer trunk (context 20, lr 3e-3) + F03 late-fusion head",
+           {"arch": "tf_late", "lr": 3e-3, "net_kwargs": {"context": 20, "d_late": 128}, "encoder_kwargs": {"late_groups": F03_LATE}}),
+    "HF": ("hierarchical late-fusion GRU", "local GRUs over blocks of 30 events (+ half-shifted partition) + GRU over pooled block summaries + F03 late head",
+           {"arch": "hier_late", "max_epochs": 50, "net_kwargs": {"d_late": 128}, "encoder_kwargs": {"late_groups": F03_LATE}}),
+    "HF60": ("hierarchical late-fusion GRU", "HF with blocks of 60 events (local view up to 60, shifted partition 30)",
+             {"arch": "hier_late", "max_epochs": 50, "net_kwargs": {"d_late": 128, "block": 60}, "encoder_kwargs": {"late_groups": F03_LATE}}),
+    "HF100": ("hierarchical late-fusion GRU", "HF with blocks of 100 events (local view up to 100, shifted partition 50)",
+              {"arch": "hier_late", "max_epochs": 50, "net_kwargs": {"d_late": 128, "block": 100}, "encoder_kwargs": {"late_groups": F03_LATE}}),
+    "RF50": ("late-fusion Transformer", "RF with context 50 instead of 20",
+             {"arch": "tf_late", "lr": 3e-3, "net_kwargs": {"context": 50, "d_late": 128}, "encoder_kwargs": {"late_groups": F03_LATE}}),
+    "NF3K5": ("late-fusion TCN", "N05-style TCN (kernel 5, dilations 1-16, d=112) with F03's rich late head",
+              {"arch": "tcn_late", "max_epochs": 40,
+               "net_kwargs": {"kernel": 5, "dilations": (1, 2, 4, 8, 16), "d_model": 112, "d_late": 128},
+               "encoder_kwargs": {"late_groups": F03_LATE}}),
+    "F03L": ("late-fusion LSTM", "F03 (rich late head, d_late 128) with an LSTM instead of the GRU",
+             {"arch": "gru_late", "max_epochs": 50, "net_kwargs": {"d_late": 128, "cell": "lstm"}, "encoder_kwargs": {"late_groups": F03_LATE}}),
+    "F03H": ("late-fusion GRU", "F03 with a larger head: d_late 256, head hidden 512",
+             {"arch": "gru_late", "max_epochs": 50, "net_kwargs": {"d_late": 256, "d_head": 512}, "encoder_kwargs": {"late_groups": F03_LATE}}),
+    "F03D3": ("late-fusion GRU", "F03 with dropout 0.3 everywhere",
+              {"arch": "gru_late", "max_epochs": 50, "net_kwargs": {"d_late": 128, "dropout": 0.3}, "encoder_kwargs": {"late_groups": F03_LATE}}),
+    "F03D1": ("late-fusion GRU", "F03 with dropout 0.1 everywhere",
+              {"arch": "gru_late", "max_epochs": 50, "net_kwargs": {"d_late": 128, "dropout": 0.1}, "encoder_kwargs": {"late_groups": F03_LATE}}),
+    "F03W": ("late-fusion GRU", "F03 with extra count windows (5,10,20,50,100,200) and trend windows (5,20,50)",
+             {"arch": "gru_late", "max_epochs": 50, "net_kwargs": {"d_late": 128},
+              "encoder_kwargs": {"late_groups": F03_LATE, "feature_kwargs": {"count_windows": (5, 10, 20, 50, 100, 200), "trend_windows": (5, 20, 50)}}}),
+})
+
 ALL = {**BASELINES, **CLASSICAL, **DEEP}
 
 

@@ -1,0 +1,16 @@
+G08    CV 1.4330  uniform-k weighted 1.4328
+F01    CV 1.4284  uniform-k weighted 1.4281
+T05    CV 1.4603  uniform-k weighted 1.4599
+R09    CV 1.4692  uniform-k weighted 1.4702
+W03    CV 1.4595  uniform-k weighted 1.4590
+stack  CV 1.4194  uniform-k weighted 1.4190
+to-end [1,2) frac 0.008 G08 loss 1.3969 stack 1.3840
+to-end [2,6) frac 0.035 G08 loss 1.4112 stack 1.3994
+to-end [6,21) frac 0.142 G08 loss 1.4366 stack 1.4231
+to-end [21,61) frac 0.392 G08 loss 1.4360 stack 1.4224
+to-end [61,999) frac 0.423 G08 loss 1.4314 stack 1.4176
+target dist when target is last event: {'RECOVERY': 0.325, 'MAINTENANCE_CHECK': 0.138, 'TEMP_WARNING': 0.12, 'VIBRATION_WARNING': 0.102, 'COOLING_FAULT': 0.095}
+G08: 900-seq one-cut score mean 1.4326 sd 0.0418  2.5%-97.5% [1.3505 1.515 ]
+stack: 900-seq one-cut score mean 1.4192 sd 0.0414  2.5%-97.5% [1.3383 1.5032]
+paired G08-stack diff sd over draws 0.0058 mean 0.0135
+per-row loss sd G08 1.26

@@ -1,0 +1,9 @@
+{
+  "kind": "summary of committed results",
+  "scored_rows": 596953,
+  "sources": {
+    "round2/docs/results.jsonl": "d10ca4dc4a94ebcd5ed39d265ae59e97ec612cd9bfdd6ee21bffb879a5ef9d12",
+    "round2/eda/r19_family_slices.csv": "3590a3ea61284a087aabe3e207b0eb1dbaf3490c0c523aeab80e0bc5d096c514",
+    "round2/docs/FINAL_TEST_RECORD.txt": "45f5209de159a3caad5fc7a84bcb3d2bc3b0e63b3eb1e93654d86ed524e7b9ae"
+  }
+}

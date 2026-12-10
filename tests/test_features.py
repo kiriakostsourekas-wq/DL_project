@@ -32,7 +32,8 @@ class TestFeatures(unittest.TestCase):
 
     def test_no_missing_values_except_early_lags(self):
         nan_cols = set(self.X.columns[self.X.isna().any()])
-        self.assertTrue(nan_cols <= {"lag1_event", "lag2_event", "lag3_event"}, nan_cols)
+        allowed = {f"lag{k}_event" for k in range(1, 9)}
+        self.assertTrue(nan_cols <= allowed, nan_cols)
 
     def test_values_match_direct_computation(self):
         seq = self.df[self.df["sequence_id"] == self.df["sequence_id"].iloc[0]].reset_index(drop=True)

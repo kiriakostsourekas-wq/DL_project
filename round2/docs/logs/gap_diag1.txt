@@ -1,0 +1,34 @@
+train seq length:  {'count': 6500.0, 'mean': 185.2, 'std': 38.1, 'min': 120.0, '25%': 152.0, '50%': 185.0, '75%': 219.0, 'max': 250.0}
+test prefix length: {'count': 900.0, 'mean': 154.3, 'std': 37.6, 'min': 90.0, '25%': 120.0, '50%': 155.0, '75%': 188.0, 'max': 220.0}
+test prefix length quantiles [ 90.  96. 103. 120. 155. 188. 205. 212. 220.]
+CV scored prefix length quantiles [ 90.  94.  99. 112. 137. 167. 193. 205. 220.]
+frac train seqs with length<=220: 0.7664615384615384  <=150 0.23707692307692307
+G08 loss by prefix len [np.float32(1.4214), np.float32(1.443), np.float32(1.4318), np.float32(1.4405), np.float32(1.4426), np.float32(1.4188)]
+F01 loss by prefix len [np.float32(1.4176), np.float32(1.4384), np.float32(1.4276), np.float32(1.4355), np.float32(1.4365), np.float32(1.414)]
+T05 loss by prefix len [np.float32(1.4486), np.float32(1.4712), np.float32(1.4585), np.float32(1.4698), np.float32(1.4691), np.float32(1.4443)]
+bins [90, 110, 130, 150, 170, 190, 221, 260]
+test frac [0.148 0.173 0.14  0.146 0.156 0.238 0.   ]
+cv  frac [0.218 0.213 0.183 0.15  0.118 0.118 0.   ]
+    test_last  cv_rows                name
+0      0.0456   0.0456  COMPONENT_REPLACED
+1      0.0122   0.0080       CONTROL_ALERT
+2      0.0533   0.0461   COOLING_ACTIVATED
+3      0.0867   0.0954       COOLING_FAULT
+4      0.0356   0.0428      EMERGENCY_STOP
+5      0.0244   0.0202       LOAD_DECREASE
+6      0.0389   0.0334       LOAD_INCREASE
+7      0.1322   0.1391   MAINTENANCE_CHECK
+8      0.0233   0.0131    PRESSURE_WARNING
+9      0.3044   0.3065            RECOVERY
+10     0.0089   0.0099       ROUTINE_CHECK
+11     0.0133   0.0137        SENSOR_RESET
+12     0.1111   0.1157        TEMP_WARNING
+13     0.1100   0.1104   VIBRATION_WARNING
+timestamp test last {'count': 900.0, 'mean': 182.95, 'std': 58.27, 'min': 59.02, '25%': 137.66, '50%': 175.57, '75%': 223.34, 'max': 382.96}
+timestamp cv rows  {'count': 596953.0, 'mean': 169.12, 'std': 53.05, 'min': 51.47, '25%': 129.46, '50%': 161.22, '75%': 201.07, 'max': 441.65}
+device_family device_family     F3     F0     F2     F1
+test           0.274  0.248  0.246  0.232
+train          0.257  0.249  0.248  0.246
+firmware_channel firmware_channel    FW0    FW1    FW3    FW2
+test              0.261  0.251  0.246  0.242
+train             0.257  0.255  0.249  0.239

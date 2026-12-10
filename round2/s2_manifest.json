@@ -1,0 +1,288 @@
+{
+  "model": "S2",
+  "description": "Frozen 6 December 2026 19:35 Gulf candidate; scored at 19:53. Reconstructed from the committed run_gpu_avg.sh and run_gpu_stackA.sh, not later overwritten xK averages.",
+  "source_branch_commit": "23d70d05f64163b468c38567b50758de90a27554",
+  "class_order": "eventflow.data.EVENT_TYPES",
+  "fold_seed": 2210,
+  "n_folds": 5,
+  "prefix_lengths": [
+    90,
+    220
+  ],
+  "combiner": {
+    "kind": "stack",
+    "C": 0.05,
+    "max_iter": 300,
+    "inputs": "standardized concatenated log probabilities",
+    "cv": "combiner cross-fitting over existing OOF predictions; not fully nested pipeline CV"
+  },
+  "recorded_results": {
+    "validation_mean": 1.41,
+    "validation_fold_sd": 0.0023,
+    "test_log_loss": 1.4322439432144165,
+    "test_systems": 900
+  },
+  "averages": {
+    "G08xK": [
+      "G08",
+      "G08-s1",
+      "G08-gpu",
+      "G08-s2",
+      "G08-s3"
+    ],
+    "F01xK": [
+      "F01",
+      "F01-s1",
+      "F01-s2",
+      "F01-s3",
+      "F01-s4",
+      "F01-s5",
+      "F01-s6",
+      "F01-s7",
+      "F01-s8",
+      "F01-s9",
+      "F01-s10"
+    ],
+    "F03xK": [
+      "F03",
+      "F03-s1",
+      "F03-s2",
+      "F03-s3"
+    ],
+    "N04xK": [
+      "N04",
+      "N04-s2",
+      "N04-s3",
+      "N04-s4",
+      "N04-s5",
+      "N04-s6",
+      "N04-s7",
+      "N04-s8",
+      "N04-s9",
+      "N04-s10"
+    ]
+  },
+  "members": [
+    "G08xK",
+    "F01xK",
+    "F03xK",
+    "N04xK",
+    "N05",
+    "R09",
+    "W03",
+    "T05",
+    "T07"
+  ],
+  "runs": [
+    {
+      "tag": "G08",
+      "experiment": "G08",
+      "seed": 2210,
+      "recorded_device": "cpu"
+    },
+    {
+      "tag": "G08-s1",
+      "experiment": "G08",
+      "seed": 1,
+      "recorded_device": "cpu"
+    },
+    {
+      "tag": "G08-gpu",
+      "experiment": "G08",
+      "seed": 2210,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "G08-s2",
+      "experiment": "G08",
+      "seed": 2,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "G08-s3",
+      "experiment": "G08",
+      "seed": 3,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "F01",
+      "experiment": "F01",
+      "seed": 2210,
+      "recorded_device": "cpu"
+    },
+    {
+      "tag": "F01-s1",
+      "experiment": "F01",
+      "seed": 1,
+      "recorded_device": "cpu"
+    },
+    {
+      "tag": "F01-s2",
+      "experiment": "F01",
+      "seed": 2,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "F01-s3",
+      "experiment": "F01",
+      "seed": 3,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "F01-s4",
+      "experiment": "F01",
+      "seed": 4,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "F01-s5",
+      "experiment": "F01",
+      "seed": 5,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "F01-s6",
+      "experiment": "F01",
+      "seed": 6,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "F01-s7",
+      "experiment": "F01",
+      "seed": 7,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "F01-s8",
+      "experiment": "F01",
+      "seed": 8,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "F01-s9",
+      "experiment": "F01",
+      "seed": 9,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "F01-s10",
+      "experiment": "F01",
+      "seed": 10,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "F03",
+      "experiment": "F03",
+      "seed": 2210,
+      "recorded_device": "cpu"
+    },
+    {
+      "tag": "F03-s1",
+      "experiment": "F03",
+      "seed": 1,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "F03-s2",
+      "experiment": "F03",
+      "seed": 2,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "F03-s3",
+      "experiment": "F03",
+      "seed": 3,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "N04",
+      "experiment": "N04",
+      "seed": 2210,
+      "recorded_device": "cpu"
+    },
+    {
+      "tag": "N04-s2",
+      "experiment": "N04",
+      "seed": 2,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "N04-s3",
+      "experiment": "N04",
+      "seed": 3,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "N04-s4",
+      "experiment": "N04",
+      "seed": 4,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "N04-s5",
+      "experiment": "N04",
+      "seed": 5,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "N04-s6",
+      "experiment": "N04",
+      "seed": 6,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "N04-s7",
+      "experiment": "N04",
+      "seed": 7,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "N04-s8",
+      "experiment": "N04",
+      "seed": 8,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "N04-s9",
+      "experiment": "N04",
+      "seed": 9,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "N04-s10",
+      "experiment": "N04",
+      "seed": 10,
+      "recorded_device": "cuda"
+    },
+    {
+      "tag": "N05",
+      "experiment": "N05",
+      "seed": 2210,
+      "recorded_device": "cpu"
+    },
+    {
+      "tag": "R09",
+      "experiment": "R09",
+      "seed": 2210,
+      "recorded_device": "cpu"
+    },
+    {
+      "tag": "W03",
+      "experiment": "W03",
+      "seed": 2210,
+      "recorded_device": "cpu"
+    },
+    {
+      "tag": "T05",
+      "experiment": "T05",
+      "seed": 2210,
+      "recorded_device": "cpu"
+    },
+    {
+      "tag": "T07",
+      "experiment": "T07",
+      "seed": 2210,
+      "recorded_device": "cpu"
+    }
+  ]
+}

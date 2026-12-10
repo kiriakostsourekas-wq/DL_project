@@ -1,0 +1,5 @@
+oof/G08                          mean entropy OOF 1.4194  test 1.4227  diff +0.0033   (OOF actual logloss 1.4330)
+oof/F01                          mean entropy OOF 1.4097  test 1.4163  diff +0.0065   (OOF actual logloss 1.4284)
+oof/T05                          mean entropy OOF 1.4640  test 1.4653  diff +0.0013   (OOF actual logloss 1.4603)
+blends/G08+F01+T05+T07_stack     mean entropy OOF 1.4185  test 1.4214  diff +0.0029   (OOF actual logloss 1.4194)
+sd of 900-row mean entropy 0.018

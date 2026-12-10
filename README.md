@@ -99,9 +99,15 @@ python scripts/check_split_validity.py
 python scripts/run_classical.py
 ```
 
+Run the reported deep experiments and their additional seed runs:
+
 ```bash
-python scripts/run_deep.py
+python scripts/run_deep.py --only D01,D02,G01,G02,G07,G08,G09,R04,R07,R08,R09,E01,E02,E04,E05,E15,E16,E17
+python scripts/run_deep.py --only G08 --seeds 1
+python scripts/run_deep.py --only R09 --seeds 1,2
 ```
+
+Running `python scripts/run_deep.py` without `--only` also runs additional registered configurations that are not included in the reported results.
 
 ```bash
 python scripts/run_generation.py

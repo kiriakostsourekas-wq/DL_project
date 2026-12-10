@@ -79,7 +79,7 @@ The first roughly 60 events have a different class mix, with few recoveries and 
 
 A prediction after event $t$ uses only events $0,\ldots,t$ of that system. Training-split statistics determine scaling, imputation and spike thresholds. Readings beyond six scaled median absolute deviations from the median (scale factor 1.4826) are marked missing, then filled from the latest valid within-system reading or the training median. We retain cleaned sensors and add the average of each vibration and temperature probe pair.
 
-Classical features summarise recent event mix, recency, timing and sensor trends (Table~\ref{tab:features}). Counts and time-since features distinguish a new fault from an established run; running sensor averages capture changes that current readings may miss.
+Classical features summarise recent event mix, recency, timing and sensor trends (Table~\ref{tab:features}). Counts and time-since features distinguish isolated fault observations from repeated faults; running sensor averages capture changes that current readings may miss.
 
 \textbf{Deep-model inputs.} Event-type and severity embeddings are concatenated with projected numerical inputs: 11 cleaned sensors, two probe averages, log time gap and event index. A learned projection produces a 128-dimensional token. Both architectures receive these per-event inputs without engineered history summaries, and predict the next event at every labelled position.
 
@@ -88,7 +88,7 @@ Classical features summarise recent event mix, recency, timing and sensor trends
   \centering\small
   \begin{tabularx}{\linewidth}{@{}l X r@{}}
     \toprule
-    Feature group & Representation & Loss change if removed \\
+    Feature group & Representation & Loss change \\
     \midrule
     History counts & Counts of each type over 5, 20 and 50 events & $+0.0272\pm0.0010$ \\
     Event recency & Log events since each type last occurred & $+0.0179\pm0.0006$ \\
@@ -121,7 +121,7 @@ Systems have separate clocks starting near zero. Checks found no clear drift in 
 
 \textbf{Freeze selection before testing.} The lowest-loss recorded configurations are logistic regression T07, trees T05, GRU G08 and Transformer R09. Ensemble weights are non-negative, sum to one and minimise out-of-fold loss. Weight validation fits on four folds' predictions and scores the fifth. The underlying model fits and configuration search are not repeated inside this split, so it is not fully nested validation. We treat the ensemble validation score as a development estimate. Selection was committed before test scoring; both records are saved.
 
-The experiment log records configurations, fold scores, seeds, leakage checks and code revisions. Additional seeds give GRU losses 1.4329 and 1.4329, and Transformer losses 1.4692, 1.4704 and 1.4703. These limited repeats support the ranking, without measuring full training variability.
+The log records configurations, fold scores, seeds, leakage checks and code revisions. Across seeds (including original runs), GRU losses are 1.4329 and 1.4329; Transformer losses are 1.4692, 1.4704 and 1.4703. These few repeats support the ranking but do not measure full training variability.
 
 \clearpage
 \section{Models and tuning}
@@ -170,7 +170,7 @@ Ensemble weights are 0.6541 for the GRU, 0.2392 for trees and 0.1067 for the Tra
 
 \subsection{Controlled representation experiments}
 
-Table~\ref{tab:deep} complements the classical ablations with neural input and attention experiments. Removing sensors or gaps hurts the GRU by about 0.015 each. The event-only variant also removes position, so it does not isolate sensors and gaps alone.
+Table~\ref{tab:deep} complements the classical ablations with neural input and attention experiments. Removing sensors or gaps hurts the GRU by about 0.015 each. The variant retaining only event type and severity also removes position, so it does not isolate sensors and gaps alone.
 
 \begin{table}[!htbp]
   \centering\small
@@ -224,7 +224,7 @@ We distinguish the earlier GRU/tree validation study from the final ensemble ana
 \]
 The gap head predicts one of 20 training-derived quantile bins of log time gaps. We sample a bin, then a training gap from that bin, retaining the observed range [0.05, 7.5]. Held-out event loss is 1.4531 and gap-bin loss is 2.9501, only slightly below the uniform-bin loss $\log 20\approx2.996$.
 
-\textbf{Rollout protocol.} We cut 500 held-out histories at randomly selected prefix lengths between 90 and $\min(220,L-30)$, where $L$ is history length. For each prefix, we sample 20 continuations of 30 events at temperature $T=1$, feeding each sampled event and gap bin back into the model. We compare $T=0.7$, greedy event/bin decoding, a previous-event Markov generator and independent sampling from event frequencies. The reference generators sample training gaps conditional on the sampled event type. No generated step receives a future observed sensor value.
+\textbf{Rollout protocol.} We cut 500 held-out histories at randomly selected prefix lengths between 90 and $\min(220,L-30)$, where $L$ is history length. For each prefix, we sample 20 continuations of 30 events at temperature $T=1$, feeding each sampled event and gap bin back into the model. We compare $T=0.7$, near-greedy event/bin sampling ($T=10^{-4}$), a previous-event Markov generator and independent sampling from event frequencies. The reference generators sample training gaps conditional on the sampled event type. No generated step receives a future observed sensor value.
 
 Each distributional diagnostic compares one generated continuation per prefix with the real continuations, then averages over the 20 samples. Duplicate rate uses all samples together. A second, disjoint set of 500 held-out histories provides a real-versus-real reference for sampling variation, not a theoretical lower bound. Table~\ref{tab:generation} covers marginal frequencies, ordering, diversity and timing. Jensen--Shannon divergence (JSD) is measured in bits; self-recurrence measures the probability of repeating an event at lags 1--10. Distinct 4-grams is the unique-to-total ratio; novel 8-grams is the occurrence-weighted fraction absent from training. A temporal burst is a run of consecutive gaps below 0.3 time units.
 
@@ -233,7 +233,7 @@ Each distributional diagnostic compares one generated continuation per prefix wi
   \begin{tabular}{@{}lrrrrrr@{}}
     \toprule
     Diagnostic & GRU & GRU & GRU & Markov & Freq. & Real \\
-     & $T{=}1$ & $T{=}0.7$ & greedy & order 1 & only & reference \\
+     & $T{=}1$ & $T{=}0.7$ & near-greedy & order 1 & only & reference \\
     \midrule
     Event-frequency JSD & 0.0004 & 0.0119 & 0.1092 & 0.0005 & 0.0004 & 0.0004 \\
     Bigram JSD & 0.0053 & 0.0379 & 0.3179 & 0.0053 & 0.1490 & 0.0053 \\
@@ -254,7 +254,7 @@ Each distributional diagnostic compares one generated continuation per prefix wi
 \textbf{What the generator captures.} At $T=1$, event frequencies are close to the real reference, but independent frequency sampling achieves that too. Ordering distinguishes the models: the GRU and Markov baseline both have bigram JSD 0.0053, while the GRU has lower trigram JSD (0.0613 versus 0.0955). Its self-recurrence error is also lower (0.0048 versus 0.0917). Recovery frequency in a prefix correlates with recovery frequency in its continuation at 0.204 for the GRU, close to the real reference 0.190 and above the Markov result 0.037. Together these diagnostics support retention of structure beyond adjacent transitions.
 
 \clearpage
-\textbf{Diversity and timing.} The GRU's distinct 4-gram ratio (0.300) and novel 8-gram fraction (0.471) are close to real values (0.309 and 0.475). No duplicate event sequence appears among the sampled continuations of a prefix. This argues against collapse in this sample, but cannot rule out memorisation. Greedy decoding produces almost entirely duplicate event sequences and much lower diversity; $T=0.7$ also over-repeats events. Gap-distribution distances are small for the GRU and both reference generators, partly because all sample from empirical training gaps. This is weaker evidence of learned temporal dynamics than the event-ordering results.
+\textbf{Diversity and timing.} The GRU's distinct 4-gram ratio (0.300) and novel 8-gram fraction (0.471) are close to real values (0.309 and 0.475). No duplicate event sequence appears among the sampled continuations of a prefix. This argues against collapse in this sample, but cannot rule out memorisation. Near-greedy sampling produces almost entirely duplicate event sequences and much lower diversity; $T=0.7$ also over-repeats events. Gap-distribution distances are small for the GRU and both reference generators, partly because all sample from empirical training gaps. This is weaker evidence of learned temporal dynamics than the event-ordering results.
 
 \begin{table}[!htbp]
   \centering\small

@@ -1,8 +1,9 @@
 """Weighted average of model probabilities, with weights fitted on out-of-fold predictions.
 
-The ensemble's validation score uses nested CV: weights for fold k are fitted
-on the other folds' out-of-fold predictions only, so the score is not flattered
-by fitting the weights on the rows it is measured on.
+Validation cross-fits the weights: weights for fold k are fitted on the other
+folds' existing out-of-fold predictions. Base-model fitting and configuration
+selection are not repeated inside those splits. This is a development estimate,
+not fully nested validation.
 """
 
 from __future__ import annotations
@@ -35,7 +36,10 @@ def fit_weights(probas: list[np.ndarray], y: np.ndarray) -> np.ndarray:
 
 
 def nested_cv(probas: list[np.ndarray], y: np.ndarray, fold: np.ndarray) -> tuple[list[float], list[np.ndarray]]:
-    """Per-fold ensemble log loss with weights fitted on the other folds."""
+    """Cross-fit weights over existing OOF predictions (legacy function name).
+
+    Base-model fitting and selection are not nested inside these splits.
+    """
     scores, weights = [], []
     for k in np.unique(fold):
         out = fold != k

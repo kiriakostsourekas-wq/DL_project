@@ -3,9 +3,9 @@
 The rule: whatever a feature function or model outputs for row t of a history
 may depend only on rows 0..t of that same history. We test it directly: cut
 histories at random positions t, run the function on the truncated copies, and
-require the output at t to match the output on the full history. Any use of a
-later row, of the row's own target, or of whole-sequence statistics changes the
-output at t and fails the check.
+require the output at t to match the output on the full history within numerical
+tolerance. A discrepancy catches leakage affecting the sampled predictions.
+Passing this check is not a proof against every possible form of leakage.
 """
 
 from __future__ import annotations

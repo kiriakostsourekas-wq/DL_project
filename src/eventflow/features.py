@@ -15,9 +15,9 @@ Features are organised in named groups so each group can be ablated:
   history_counts  count of each event type in the last 5 / 20 / 50 events
   history_since   events since the last occurrence of each type (log scale, capped)
   timing          gaps between recent events, event rate, time since each type
-  position        event_index and timestamp (warm-up and wear)
+  position        event_index and timestamp (early changes and later drift)
   context         device_family, firmware_channel, operator_group, shift_code
-  noise           telemetry_ch_1..4, ambient_index (no signal in EDA)
+  noise           telemetry_ch_1..4, ambient_index (no detectable individual signal in the EDA screen)
 """
 
 from __future__ import annotations

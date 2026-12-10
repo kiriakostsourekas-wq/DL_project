@@ -1,7 +1,7 @@
 # EventFlow: Temporal Event Prediction
 
 AI2210 Deep Learning & Neural Networks, group project.
-**Team:** _to fill in_
+**Team:** BigThree — Kyriakos Tsourekas, Luka Tsulaia, Iskhak Tazhibaev
 
 Given the observed history of a simulated industrial system (timestamped events with subsystem, severity, context and 16 sensor/telemetry channels), predict a probability distribution over the 14 possible next events. The metric is multiclass log loss. The project also includes a generative study: autoregressive rollouts from held-out prefixes, evaluated against real continuations.
 
@@ -119,13 +119,13 @@ python scripts/run_generation.py
 python scripts/summarize_results.py
 ```
 
-Final models and the test score. This reads the selection in `results/final_selection.json`, refits each selected model on all training data, and writes test predictions. Only `--score-test` reads `eventflow_test_labels.csv`.
+Final models and the test score. This reads the selection in `results/final_selection.json`, refits each selected model using its recorded sampling and early-stopping settings, and writes test predictions. Trees and neural models retain an internal hold-out for early stopping; the selected logistic regression uses a 35% sample of eligible training rows. Only `--score-test` reads `eventflow_test_labels.csv`.
 
 ```bash
 python scripts/final_evaluation.py --score-test
 ```
 
-Error analysis of the final models, from the out-of-fold predictions that `final_evaluation.py` saves in `results/oof/` (validation only, no test labels):
+GRU/tree validation error analysis, from the out-of-fold predictions that `final_evaluation.py` saves in `results/oof/` (validation only, no test labels):
 
 ```bash
 jupyter execute --inplace notebooks/02_error_analysis.ipynb
@@ -163,25 +163,27 @@ python -m unittest discover -s tests -t .
 
 ## Validation protocol
 
-Test prefixes are 90-220 events long and come from systems never seen in training. Local validation mirrors this (`src/eventflow/validation.py`):
+Test prefixes are 90-220 events long and come from systems never seen in training. Local validation uses whole-system splits and the same prefix-length range (`src/eventflow/validation.py`):
 
 - **5 folds of whole sequences** (seed 2210): a system is never in both training and validation.
 - **Scored only at test-like positions**: rows where the observed prefix is 90-220 events long. The first ~60 events of every history follow a different regime, so scoring all positions would measure the wrong problem.
-- Reported number: mean log loss over folds, with the standard deviation across folds.
+- Reported number: mean log loss over folds, with the standard deviation across folds. Scoring every eligible position gives longer histories more weight than the test set, which has one cutoff per system.
 - Every preprocessing step that learns from data is fitted on the training folds only.
 - `eventflow_test_labels.csv` is used only for the final evaluation of the selected models, never for training or model selection.
 
-**Why not a rolling (forward-chaining) split?** Rolling splits protect against a shared timeline, where training on later periods leaks into earlier ones. Here there is none: every system, in train and test alike, runs on its own clock starting at t≈0. There is also no drift with system order (all p > 0.3). At equal training size, rolling and random whole-sequence splits give the same log loss on average (difference +0.001, against ±0.018 noise between steps). See `scripts/check_split_validity.py` and `results/split_check_*.csv`.
+**Why not a rolling (forward-chaining) split?** Rolling splits protect against a shared timeline, where training on later periods leaks into earlier ones. Here there is none: every system, in train and test alike, runs on its own clock starting at t≈0. The checked statistics show no detected drift with system order (all p > 0.3). At equal training size, the tested rolling and random whole-sequence splits differ by +0.001 log loss on average, with a standard deviation of 0.018 across comparisons. These checks support the split choice here; they do not establish robustness to future distribution shift. See `scripts/check_split_validity.py` and `results/split_check_*.csv`.
 
-**Lookahead guard.** Inside a history, the future must never reach a prediction. `cross_validate` enforces this on every experiment:
+**Lookahead guard.** Inside a history, a prediction must use only information available at that point. `cross_validate` checks this on sampled histories in every individual-model experiment:
 - Some fold-0 validation histories are cut at random positions t.
-- The model's prediction at t on the cut copy must equal its prediction at t on the full history.
-- Any use of a later row, of the row's own target, or of whole-sequence statistics (length, mean, centred windows) fails the check. The experiment then raises an error and nothing is logged.
+- The model's prediction at t on the cut copy must match its prediction at t on the full history within numerical tolerance.
+- A discrepancy above the tolerance raises an error and prevents the experiment from being logged. The check detects leaks that affect the sampled predictions; passing it does not rule out every possible source of leakage.
 - The result is recorded in the `leak_check` column of the log. `tests/test_leakage.py` shows the guard catching seven kinds of leak and passing causal features.
 
 ## Results
 
-Validation: 5-fold whole-sequence CV at prefix length 90-220 (mean ± sd over folds; nested CV for the ensemble). Test: the 900 provided test prefixes, scored once, after the selection in `results/final_selection.json` was committed (`results/final_test_record.txt`). 95% bootstrap intervals over test histories.
+Validation: 5-fold whole-sequence CV at prefix length 90-220 (mean ± sd over folds). Ensemble validation cross-fits weights over existing out-of-fold predictions; base-model fitting and configuration selection are not repeated within those splits. Its CV score is therefore a development estimate, not fully nested validation. Historical selection and experiment records retain their original "nested CV" wording, which refers only to weight cross-fitting.
+
+Test: the 900 provided test prefixes, scored once, after the selection in `results/final_selection.json` was committed (`results/final_test_record.txt`). The table below preserves the original 95% intervals from 2,000 bootstrap resamples of test histories. The final error analysis and report use 5,000 resamples, so interval endpoints differ slightly; the fitted predictions and point estimates are unchanged.
 
 | exp | model | val log loss | test log loss [95% CI] |
 |---|---|---|---|

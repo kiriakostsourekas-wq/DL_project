@@ -1,4 +1,4 @@
-"""The lookahead guard must pass causal code and catch every kind of leak."""
+"""Check causal code and the deliberately introduced leakage cases below."""
 
 import unittest
 

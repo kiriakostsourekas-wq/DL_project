@@ -7,11 +7,12 @@ Protocol
 - 500 held-out histories are cut at a random prefix length in [90, min(220, L-30)],
   so every prefix has a real 30-event continuation.
 - 20 sampled continuations of 30 events per prefix (temperature 1), plus:
-  temperature 0.7, greedy decoding (shown only as a low-diversity contrast),
+  temperature 0.7, near-greedy sampling at T=0.0001 (a low-diversity contrast),
   order-0 (frequencies only) and order-1 (transition table) Markov generators.
-- Reference "real vs real": the real continuations of one half of the prefixes
-  against the other half, i.e. the value a perfect generator would get from
-  sampling noise alone.
+- Reference "real vs real": continuations from a second, disjoint set of 500
+  held-out systems (60 in --quick mode). This estimates finite-sample variation,
+  not a theoretical lower bound. The saved "GRU greedy (contrast)" label refers
+  to sampling at T=0.0001; it is retained for compatibility with the result tables.
 
 Usage:  python scripts/run_generation.py [--quick]
 Writes results/generation_diagnostics.csv, results/generation_examples.md,
@@ -89,8 +90,8 @@ def main() -> None:
     table = {name: M.compare(r, real, seen8, rec_share) for name, r in runs.items()}
 
     # Reference: real continuations of a second, disjoint set of held-out histories,
-    # scored exactly like a generator. Its distances are pure sampling noise; its
-    # diversity / novelty / persistence values are what real data looks like.
+    # scored like a generator. Distances provide a finite-sample reference, not a
+    # lower bound; diversity / novelty / persistence describe that held-out sample.
     other_prefixes, other_real, other_share = cut_prefixes(
         held, n_prefixes, horizon, rng, exclude=prefixes["sequence_id"].unique())
     table["real continuations (reference)"] = M.compare(other_real, real, seen8, other_share)

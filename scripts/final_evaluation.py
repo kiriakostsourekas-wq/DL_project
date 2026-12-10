@@ -1,5 +1,6 @@
-"""Final models: out-of-fold predictions, refit on all training data, test predictions,
-ensemble, and (only with --score-test) the one evaluation on the provided test labels.
+"""Final models: out-of-fold predictions, refit with recorded training settings, test predictions,
+ensemble, and (only with --score-test) evaluation on the provided test labels.
+Refits retain each model's configured row sampling and internal early-stopping hold-out.
 
 Reads results/final_selection.json, written when the final models are chosen
 (before any test score exists):
@@ -108,7 +109,7 @@ def main() -> None:
                 features="probabilities of the member models",
                 params={"members": members, "weights": weights.round(4).tolist()},
                 cv=CVResult(fold_scores=scores, leak_check="members passed individually"),
-                notes=f"weights fitted on out-of-fold predictions; nested CV (weights per fold "
+                notes=f"cross-fitted OOF weights, not fully nested base-model validation (weights per fold "
                       f"{[w.round(3).tolist() for w in fold_weights]})")
         blended = ENS.blend([preds[m][D.EVENT_TYPES].to_numpy() for m in members], weights)
         preds["ensemble"] = pd.DataFrame(blended, columns=D.EVENT_TYPES)
